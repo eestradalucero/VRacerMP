@@ -83,6 +83,10 @@ so remove or update them after changing a track; every racer must use the same r
 - **Tests:** `python -m pip install --user lupa`, then `python tools/runTests.py`
   (runs on Lua 5.3 like the server and LuaJIT like the game).
 - **Server smoke test:** after building, `python tools/smokeTestServer.py`.
+- **Host rules:** after building, `python tools/checkHostRules.py` checks the server zip for
+  what hosts refuse in uploads (debug library, files, programs, network, loading code,
+  `package.path` in any form but `package.path = package.path .. ";Resources/Server/<Plugin>/?.lua"`).
+  Run it before every upload.
 
 Code that both sides use lives in `shared/` and is copied into both packages by the build.
 
