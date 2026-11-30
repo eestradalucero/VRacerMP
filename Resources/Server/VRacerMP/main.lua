@@ -4,9 +4,10 @@
 -- the only globals in the plugin (architecture ORG-6).
 
 -- BeamMP runs plugins from the server folder, so this relative path finds our modules.
--- (No debug library: BeamMP hosts refuse plugins that use it.)
-local PLUGIN_FOLDER = "Resources/Server/VRacerMP"
-package.path = PLUGIN_FOLDER .. "/?.lua;" .. package.path
+-- Hosts check uploads (B-15): the path must be one quoted "<folder>/?.lua" appended to
+-- package.path, never built from a variable, and the debug library is refused.
+package.path = package.path .. ";Resources/Server/VRacerMP/?.lua"
+local PLUGIN_FOLDER = "Resources/Server/VRacerMP" -- for the log line only
 
 local protocol = require("vracerMP/shared/protocol")
 local serverOptions = require("vracerMP/serverOptions")
