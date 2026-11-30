@@ -29,6 +29,7 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-12 | VracerControl requests: plugin queries + `tracksUpdated` (v2), `remove --all`, `finish` | Done (tested 2026-11-23) |
 | B-13 | Track picker at start areas shared by several tracks | Done (tested 2026-11-23) |
 | B-14 | Rename the zips: `VRacerMP-client.zip` and `VRacerMP-server.zip` | Done (tested 2026-11-23) |
+| B-15 | Hotfix: host refused v0.1.1 (`package.path`); host-rules check | Done (accepted by the host and tested there, 2026-11-30) |
 
 ---
 
@@ -166,6 +167,15 @@ Kept as the base for future penalties (speed zones, vehicle repairs, …):
   - How many entries to show in the lobby (top 10? your own place?).
   - Do penalty laps count (B-8: yes)?
 
+### B-15 Host refused the v0.1.1 upload (hotfix, 2026-11-30)
+- The host refuses `package.path` unless it is one quoted folder ending in `?.lua`, appended:
+  `package.path = package.path .. ";Resources/Server/VRacerMP/?.lua"`. v0.1.1 built it from a
+  variable and put it first.
+- `tools/checkHostRules.py` checks the built server zip for every host rule we know (debug,
+  io, os beyond date/time/clock, loading code, `_G`, aliasing libraries, `package.*`, network)
+  and runs before each upload. The local server does not check any of this.
+- Hotfix from `main`; released as v0.1.2 once the host accepts it, and merged into `develop`.
+
 ### B-14 Zip names (agreed 2026-11-23)
 - Client mod: `VRacerMP-client.zip`; server upload: `VRacerMP-server.zip`. Both were
   `VRacerMP.zip`, which was easy to mix up when uploading.
@@ -249,3 +259,4 @@ plus a web app for the venue; it only uses the documented plugin interface.
 | 2026-11-23 | B-12 plugin interface v2 (queries, `tracksUpdated`), `remove --all`, `finish` (DNF `stopped`). |
 | 2026-11-23 | B-13 track picker at shared start areas; tracks named after their mission, with its picture and description. |
 | 2026-11-23 | B-14 zips renamed: `VRacerMP-client.zip` and `VRacerMP-server.zip`. |
+| 2026-11-30 | B-15 hotfix: `package.path` in the form the host accepts; `tools/checkHostRules.py` before uploads. |
