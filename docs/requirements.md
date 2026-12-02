@@ -111,7 +111,7 @@ like BeamMP's chat, and players can move them in BeamNG's layout editor (archite
 | UI-1 | Place in the race as an ordinal (`1st`, `2nd`, `3rd`, `4th`), without the number of racers (B-2). | MVP | Agreed |
 | UI-2 | Position is updated at every pathnode. | MVP | Agreed |
 | UI-3 | Position is updated continuously using lap + pathnode + distance to the next pathnode. | Later | Agreed |
-| UI-4 | Current lap / total laps (`Laps: 2/3`), next to the Retire button (B-2). | MVP | Agreed |
+| UI-4 | Current lap / total laps, large (`2/3`, the second-biggest number on screen after the place), next to the Retire button; on the last lap the label reads "Final lap" in red (B-2, B-16). | MVP | Agreed |
 | UI-5 | Total race time and current lap time (`Total time: …`, `Current lap: …`), plus the track's server record (`Server Record - <name>: …`, hidden when there is none) (B-2). | MVP | Agreed |
 | UI-6 | Best lap in this race, if any. | MVP | Agreed |
 | UI-7 | ~~Pathnodes passed / total, for the current lap.~~ Removed in B-2 (2026-11-16). | MVP | Dropped |
