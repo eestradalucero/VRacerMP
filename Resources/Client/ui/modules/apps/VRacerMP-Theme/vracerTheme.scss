@@ -1,0 +1,122 @@
+// VRacerMP: the Vracer brand for every VRacerMP app (B-16), in one place.
+// Values come from the Vracer Identity Guidelines (Brand System: tokens.json and web.md,
+// "VRacerMP in-game apps"). Each app's style starts with:
+//   @use "../VRacerMP-Theme/vracerTheme.scss" as *;
+// tools/build.ps1 pastes this file in place of that line: BeamNG's in-game style compiler only
+// imports .scss files it indexed when the UI started, and BeamMP mounts our mod later, so a
+// runtime import fails and the whole style is dropped. The zip has no VRacerMP-Theme folder.
+//
+// Fonts are BeamNG's own, nothing is shipped: Kanit ExtraBold Italic (in /ui/common) stands in
+// for the brand's display face, Noto Sans (BeamNG's UI font) for its text face.
+
+@font-face {
+  font-family: "VRacerMP Display";
+  src: url("/ui/common/Kanit-ExtraBoldItalic.ttf");
+  font-weight: 800;
+  font-style: italic;
+}
+
+// Brand colours ------------------------------------------------------------------
+$red: #ac0000;        // Vracer Red: the accent, primary buttons, panel top rule
+$red-press: #8a0000;  // pressed / hover red
+$navy: #1e2037;       // Night Navy: plates
+$silver: #c7c7c7;     // secondary text and labels
+$green: #62ee1a;      // Green Flag: records, fastest lap, GO, gap behind (a spark, not a fill)
+$white: #ffffff;
+$black: #000000;
+
+// HUD roles (fixed: the game, not a theme, is behind them) -------------------------------
+$hud-panel: rgba(21, 23, 42, 0.92);       // bg at 92%
+$hud-line: rgba(255, 255, 255, 0.12);     // row rules
+$hud-row: rgba(255, 255, 255, 0.08);      // your own row
+$surface-raised: #282b47;                 // hovered outline buttons
+$accent-text: #ff5c5c;                    // red as text on navy (brand red is 2.1:1 there)
+$gap-ahead: #ff5c5c;
+$gap-behind: $green;
+$hud-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); // text with no panel behind it
+
+$font-display: "VRacerMP Display", "Kanit", "Arial Black", sans-serif;
+$font-text: "Noto Sans", sans-serif;
+$radius: 4px;
+$fade: 0.2s; // dur-base
+
+// Building blocks ------------------------------------------------------------------
+
+// A HUD panel: navy at 92% with the red top rule.
+@mixin panel {
+  box-sizing: border-box;
+  background: $hud-panel;
+  color: $white;
+  border-top: 3px solid $red;
+  border-radius: $radius;
+  font-family: $font-text;
+}
+
+// Uppercase heavy italic: position, lap count, titles, countdown.
+@mixin display {
+  font-family: $font-display;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+// Small uppercase grey labels above or beside values.
+@mixin label {
+  font-family: $font-text;
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $silver;
+}
+
+// Times and other numbers: evenly spaced figures.
+@mixin data {
+  font-family: $font-text;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+// BngButton with accent="custom_old" takes its colours from these variables, so the buttons
+// keep BeamNG's behaviour (focus, sounds, gamepad) with the Vracer look.
+@mixin button-colors($fill, $fill-hover, $text, $border) {
+  --bng-button-custom-enabled: #{$fill};
+  --bng-button-custom-hover: #{$fill-hover};
+  --bng-button-custom-active: #{$fill-hover};
+  --bng-button-custom-disabled: #{$fill};
+  --bng-button-custom-enabled-opacity: 1;
+  --bng-button-custom-hover-opacity: 1;
+  --bng-button-custom-active-opacity: 1;
+  --bng-button-custom-disabled-opacity: 0.45;
+  --bng-button-custom-border-enabled: #{$border};
+  --bng-button-custom-border-hover: #{$border};
+  --bng-button-custom-border-active: #{$border};
+  --bng-button-custom-border-disabled: #{$border};
+  --bng-button-custom-text-enabled-color: #{$text};
+  --bng-button-custom-text-hover-color: #{$text};
+  --bng-button-custom-text-active-color: #{$text};
+  --bng-button-custom-text-disabled-color: #{$text};
+  --bng-bg-border-width: 2px;
+  --bng-bg-border-radius: #{$radius};
+  font-family: $font-text;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+// The one call to action on a screen: Register, Close, Yes, retire.
+@mixin button-primary {
+  @include button-colors($red, $red-press, $white, $red);
+}
+
+// Outline: Retire, Cancel, Unregister, the - / + and < > steppers.
+@mixin button-secondary {
+  @include button-colors(transparent, $surface-raised, $white, $white);
+}
+
+// Green, only for starting a race.
+@mixin button-go {
+  @include button-colors($green, #4fc914, $navy, $green);
+}

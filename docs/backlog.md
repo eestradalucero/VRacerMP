@@ -30,6 +30,7 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-13 | Track picker at start areas shared by several tracks | Done (tested 2026-11-23) |
 | B-14 | Rename the zips: `VRacerMP-client.zip` and `VRacerMP-server.zip` | Done (tested 2026-11-23) |
 | B-15 | Hotfix: host refused v0.1.1 (`package.path`); host-rules check | Done (accepted by the host and tested there, 2026-11-30) |
+| B-16 | Vracer look for the apps (identity guidelines); bigger lap count | Done (tested 2026-12-02) |
 
 ---
 
@@ -167,6 +168,19 @@ Kept as the base for future penalties (speed zones, vehicle repairs, …):
   - How many entries to show in the lobby (top 10? your own place?).
   - Do penalty laps count (B-8: yes)?
 
+### B-16 Vracer look (agreed 2026-12-01, from two previews)
+- The six apps follow the Vracer Identity Guidelines (`Vracer Identity Guidelines/Brand
+  System`, web.md "VRacerMP in-game apps"): navy HUD panels with a red top rule, uppercase
+  heavy italic for the place, lap count, titles and countdown, small grey uppercase labels,
+  evenly spaced figures for times.
+- Green only as a spark: the server record time, the race's fastest lap, GO, the gap behind.
+- Buttons: Register / Close / Yes, retire in red; Start race in green (the only green button);
+  Retire, Cancel, Unregister and the steppers as white outlines.
+- Results: checkered strip on the winner's row, red left rule on your row, grey DNF rows.
+- Laps more visible: "2/3" large (second only to the place); "Final lap" in red on the last lap.
+- Fonts: BeamNG's own (Kanit for display, Noto Sans for text), nothing downloaded.
+- BeamNG's orange 3D markers stay (the guidelines keep them).
+
 ### B-15 Host refused the v0.1.1 upload (hotfix, 2026-11-30)
 - The host refuses `package.path` unless it is one quoted folder ending in `?.lua`, appended:
   `package.path = package.path .. ";Resources/Server/VRacerMP/?.lua"`. v0.1.1 built it from a
@@ -260,3 +274,4 @@ plus a web app for the venue; it only uses the documented plugin interface.
 | 2026-11-23 | B-13 track picker at shared start areas; tracks named after their mission, with its picture and description. |
 | 2026-11-23 | B-14 zips renamed: `VRacerMP-client.zip` and `VRacerMP-server.zip`. |
 | 2026-11-30 | B-15 hotfix: `package.path` in the form the host accepts; `tools/checkHostRules.py` before uploads. |
+| 2026-12-02 | B-16 Vracer look for the six apps (identity guidelines, BeamNG fonts); bigger lap count with "Final lap". |

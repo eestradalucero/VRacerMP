@@ -1,7 +1,8 @@
 <!--
   VRacerMP results (FIN-5): final standings. Closes with the Close button, the bindable
   "Close VRacerMP results" control, after 30 s, or when a new race starts (B-6).
-  Our own row is highlighted (B-7). Lua sends { title, rows, closeText } in "VRacerMPResults".
+  Our own row is highlighted (B-7). Vracer look (B-16): the winner's row has a checkered edge,
+  ours a red left rule, DNF rows are grey and the race's fastest lap is green. Lua sends { title, rows, closeText } in "VRacerMPResults".
   Every row, the header included, uses the same fixed column grid (in rem, so the header's
   smaller font does not shrink its columns): the columns always line up (B-2).
 -->
@@ -32,14 +33,14 @@
         <span class="col-penalty">{{ row.penaltyTime }}</span>
         <span class="col-time col-total">{{ row.totalTime }}</span>
         <span class="col-gap">{{ row.gapToWinner }}</span>
-        <span class="col-time">{{ row.bestLap }}</span>
+        <span class="col-time" :class="{ fastest: row.hasFastestLap }">{{ row.bestLap }}</span>
         <span class="col-status">{{ row.status }}</span>
       </div>
     </div>
 
     <div class="buttons">
       <span v-if="view.closeText" class="close-text">{{ view.closeText }}</span>
-      <BngButton accent="main" @click="sendAction('closeResults')">Close</BngButton>
+      <BngButton accent="custom_old" class="vr-primary" @click="sendAction('closeResults')">Close</BngButton>
     </div>
   </div>
 </template>
@@ -67,24 +68,22 @@ onMounted(() => sendAction("refresh"))
 </script>
 
 <style scoped lang="scss">
+@use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)
+
 .vracermp-results {
+  @include panel;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.6em;
   padding: 0.9em 1em;
-  box-sizing: border-box;
-  border-top: 0.2rem solid var(--bng-orange-500);
-  border-radius: var(--bng-corners-2, 6px);
-  background: rgba(var(--bng-cool-gray-900-rgb), 0.92);
-  color: var(--bng-off-white);
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.8);
 }
 
 .title {
-  font-size: 1.4em;
-  font-weight: 700;
-  color: var(--bng-orange-400);
+  @include display;
+  font-size: 1.5em;
 }
 
 .table {
@@ -92,50 +91,62 @@ onMounted(() => sendAction("refresh"))
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.15em;
 }
 
-// Pos, Name, Time, Penalties, Total, Gap, Best lap, Status.
+// Pos, Name, Time, Penalties, Total, Gap, Best lap, Status: one grid for every row, header
+// included, in rem so the header's smaller font cannot shrink its columns (B-2).
 $results-columns: 2rem minmax(0, 1fr) 6.4rem 5.4rem 6.4rem 5.4rem 6.4rem 6.5rem;
 
 .row {
+  position: relative;
   display: grid;
   grid-template-columns: $results-columns;
   align-items: center;
   column-gap: 0.6rem;
-  padding: 0.3em 0.4em;
-  border-radius: var(--bng-corners-1, 3px);
-  background: rgba(var(--bng-cool-gray-800-rgb), 0.5);
+  padding: 0.35em 0.5em;
+  border-bottom: 1px solid $hud-line;
   font-variant-numeric: tabular-nums;
 
   &.header {
-    background: none;
-    font-size: 0.85em;
-    color: var(--bng-cool-gray-300);
+    @include label;
   }
 
-  &.winner .col-position {
-    font-weight: 700;
-    color: var(--bng-orange-400);
+  // A checkered strip at the winner's left edge: the finish moment.
+  &.winner::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 6px;
+    background-color: $white;
+    background-image: conic-gradient($black 25%, transparent 0 50%, $black 0 75%, transparent 0);
+    background-size: 6px 6px;
   }
 
   &.me {
-    background: rgba(var(--bng-orange-500-rgb), 0.3);
-    box-shadow: inset 0.2em 0 0 var(--bng-orange-400);
+    background: $hud-row;
+    box-shadow: inset 3px 0 0 $red;
     font-weight: 700;
   }
 
   &.dnf {
-    color: var(--bng-cool-gray-300);
+    color: $silver;
   }
+}
+
+.row:not(.header) .col-position {
+  @include display;
+  padding-left: 0.3em;
 }
 
 .col-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-time { text-align: right; }
-.col-gap { text-align: right; color: var(--bng-cool-gray-300); }
-.col-penalty { text-align: right; color: var(--bng-add-red-400, #ff5c5c); }
+.col-gap { text-align: right; color: $silver; }
+.col-penalty { text-align: right; color: $accent-text; }
 .col-total { font-weight: 700; }
 .col-status { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fastest { color: $green; }
 
 .buttons {
   display: flex;
@@ -145,7 +156,11 @@ $results-columns: 2rem minmax(0, 1fr) 6.4rem 5.4rem 6.4rem 5.4rem 6.4rem 6.5rem;
 }
 
 .close-text {
-  color: var(--bng-cool-gray-300);
+  color: $silver;
   font-variant-numeric: tabular-nums;
+}
+
+.vr-primary {
+  @include button-primary;
 }
 </style>

@@ -1,5 +1,5 @@
 <!--
-  VRacerMP countdown (START-4): each number appears large and shrinks while fading out.
+  VRacerMP countdown (START-4, Vracer look B-16): each number comes in from 120% and fades.
   Lua decides the timing and sends { text, animationKey, isGo } in "VRacerMPCountdown";
   a new animationKey restarts the animation.
 -->
@@ -33,6 +33,8 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+@use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)
+
 .vracermp-countdown {
   width: 100%;
   height: 100%;
@@ -42,31 +44,32 @@ onMounted(() => {
   pointer-events: none;
 }
 
+// White numbers, green GO (B-16). Each comes in from 120% to 100% in the first 0.2 s.
 .countdown-text {
+  @include display;
   font-size: 9em;
-  font-weight: 800;
   line-height: 1;
-  color: var(--bng-orange-400);
-  text-shadow: 0 0.05em 0.2em rgba(var(--bng-off-black-rgb), 0.8);
+  color: $white;
+  text-shadow: $hud-shadow;
   animation: countdown-number 1s ease-out forwards;
 
   &.go {
-    color: var(--bng-add-green-400);
+    color: $green;
     animation: countdown-go 1.2s ease-out forwards;
   }
 }
 
 @keyframes countdown-number {
-  0% { transform: scale(1.8); opacity: 0; }
-  15% { transform: scale(1); opacity: 1; }
-  75% { transform: scale(0.95); opacity: 1; }
-  100% { transform: scale(0.8); opacity: 0.15; }
+  0% { transform: scale(1.2); opacity: 0; }
+  20% { transform: scale(1); opacity: 1; }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.2; }
 }
 
 @keyframes countdown-go {
-  0% { transform: scale(0.6); opacity: 0; }
-  15% { transform: scale(1.15); opacity: 1; }
-  70% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.4); opacity: 0; }
+  0% { transform: scale(1.2); opacity: 0; }
+  17% { transform: scale(1); opacity: 1; }
+  75% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
 }
 </style>
