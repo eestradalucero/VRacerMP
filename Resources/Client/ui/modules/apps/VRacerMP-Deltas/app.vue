@@ -1,5 +1,5 @@
 <!--
-  VRacerMP deltas (B-2): the gap to the racer ahead (red) and behind (green), centered, no
+  VRacerMP deltas (B-2, Vracer look B-16): the gap to the racer ahead (red) and behind (green), centered, no
   background. Each fades in over 0.2 s when its gap arrives, stays 3 s and fades out over
   0.2 s; Lua decides when each is shown (ui/deltaDisplay.lua) in the "VRacerMPDeltas" event.
 -->
@@ -31,6 +31,8 @@ onMounted(() => sendAction("refresh"))
 </script>
 
 <style scoped lang="scss">
+@use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)
+
 .vracermp-deltas {
   width: 100%;
   height: 100%;
@@ -39,17 +41,19 @@ onMounted(() => sendAction("refresh"))
   align-items: center;
   justify-content: flex-start;
   text-align: center;
-  font-size: 2em;
+  font-family: $font-text;
+  font-size: 2.2em;
+  font-style: italic;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-  // No background: a shadow keeps the numbers readable over bright scenery.
-  text-shadow: 0 0 4px rgba(var(--bng-off-black-rgb), 0.9), 0 1px 2px rgba(var(--bng-off-black-rgb), 0.9);
+  line-height: 1.2;
+  // No panel: the shadow keeps the numbers readable over any game frame.
+  text-shadow: $hud-shadow;
 }
 
 .delta {
   opacity: 0;
-  transition: opacity 0.2s linear;
+  transition: opacity $fade linear;
 
   &.shown {
     opacity: 1;
@@ -57,10 +61,10 @@ onMounted(() => sendAction("refresh"))
 }
 
 .ahead {
-  color: var(--bng-add-red-400, #ff5c5c);
+  color: $gap-ahead;
 }
 
 .behind {
-  color: var(--bng-add-green-400, #4cd964);
+  color: $gap-behind;
 }
 </style>

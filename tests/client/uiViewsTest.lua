@@ -48,8 +48,9 @@ end)
 t.test("lobby shows the server record", function()
   local lobby = newLobby()
   local view = lobbyView.build(TRACK, lobby, 4, { lapTimeMs = 84120, name = "Ana", model = "etk800" })
-  t.assertEquals(view.serverRecordText, "Server record: 01'24\".120 - Ana (etk800)")
-  t.assertNil(lobbyView.build(TRACK, lobby, 4).serverRecordText, "no record yet")
+  t.assertEquals(view.serverRecord.time, "01'24\".120")
+  t.assertEquals(view.serverRecord.holder, "Ana · etk800")
+  t.assertNil(lobbyView.build(TRACK, lobby, 4).serverRecord, "no record yet")
 end)
 
 t.test("lobby offers the track picker only where several tracks share the start area", function()
@@ -81,22 +82,36 @@ end)
 local RACING_HUD = { position = 2, currentLap = 2, laps = 3, raceTimeMs = 252880, currentLapMs = 81455,
   bestLapMs = 79902 }
 
-t.test("race info shows place, times and the server record", function()
+-- { label = value } of the race info rows, to check them by label.
+local function getRowsByLabel(view)
+  local rowsByLabel = {}
+  for _, row in ipairs(view.rows) do rowsByLabel[row.label] = row end
+  return rowsByLabel
+end
+
+t.test("race info shows the place large, then times and the server record", function()
   local view = raceInfoView.build(RACING_HUD, { name = "vracerbcs02", lapTimeMs = 78311 })
-  t.assertEquals(view.placeText, "2nd")
-  t.assertEquals(view.totalTimeText, "Total time: 04'12\".880")
-  t.assertEquals(view.currentLapText, "Current lap: 01'21\".455")
-  t.assertEquals(view.bestLapText, "Best lap: 01'19\".902")
-  t.assertEquals(view.serverRecordText, "Server Record - vracerbcs02: 01'18\".311")
-  t.assertNil(view.penaltyText, "no penalty, no row")
+  t.assertEquals(view.place.number, "2")
+  t.assertEquals(view.place.suffix, "nd")
+  local rows = getRowsByLabel(view)
+  t.assertEquals(view.rows[1].label, "Total time")
+  t.assertEquals(rows["Total time"].value, "04'12\".880")
+  t.assertEquals(rows["Current lap"].value, "01'21\".455")
+  t.assertEquals(rows["Best lap"].value, "01'19\".902")
+  t.assertEquals(rows["Server record"].value, "01'18\".311")
+  t.assertEquals(rows["Server record"].detail, "vracerbcs02")
+  t.assertTrue(rows["Server record"].isRecord, "shown green")
+  t.assertNil(rows["Penalty"], "no penalty, no row")
   t.assertNil(view.finishText)
 end)
 
 t.test("race info hides the record row when the track has none; shows hours past an hour", function()
   local view = raceInfoView.build({ position = 1, currentLap = 1, laps = 1, raceTimeMs = 3852880, currentLapMs = 3852880 })
-  t.assertNil(view.serverRecordText)
-  t.assertEquals(view.totalTimeText, "Total time: 1:04'12\".880")
-  t.assertEquals(view.bestLapText, "Best lap: --'--\".---", "no lap completed yet")
+  local rows = getRowsByLabel(view)
+  t.assertNil(rows["Server record"])
+  t.assertEquals(#view.rows, 3)
+  t.assertEquals(rows["Total time"].value, "1:04'12\".880")
+  t.assertEquals(rows["Best lap"].value, "--'--\".---", "no lap completed yet")
 end)
 
 t.test("places are ordinals", function()
@@ -107,7 +122,9 @@ end)
 
 t.test("race info shows penalties, then the finish or DNF", function()
   local penalized = raceInfoView.build({ position = 1, currentLap = 1, laps = 1, penaltyMs = 10000 })
-  t.assertEquals(penalized.penaltyText, "Penalty: +10\".000")
+  local penaltyRow = getRowsByLabel(penalized)["Penalty"]
+  t.assertEquals(penaltyRow.value, "+10\".000")
+  t.assertTrue(penaltyRow.isPenalty)
   local finished = raceInfoView.build({ position = 2, currentLap = 3, laps = 3,
     finishInfo = { status = "finished", position = 2 } })
   t.assertEquals(finished.finishText, "Finished 2nd")
@@ -117,7 +134,10 @@ end)
 
 t.test("laps app shows the lap and offers Retire while racing", function()
   local view = lapsView.build(RACING_HUD)
-  t.assertEquals(view.lapsText, "Laps: 2/3")
+  t.assertEquals(view.lapLabel, "Lap")
+  t.assertEquals(view.currentLapText, "2")
+  t.assertEquals(view.totalLapsText, "/3")
+  t.assertEquals(view.isFinalLap, false)
   t.assertTrue(view.canRetire)
   local out = lapsView.build({ currentLap = 3, laps = 3, finishInfo = { status = "finished", position = 1 } })
   t.assertEquals(out.canRetire, false, "no Retire once out of the race")
@@ -143,6 +163,13 @@ t.test("each delta shows for 3.2 s on its own, then fades out keeping its text",
   t.assertTrue(deltas:getView(true).ahead.isShown, "a new gap shows again")
 end)
 
+t.test("the last lap is called the final lap, but not in a one-lap race", function()
+  local final = lapsView.build({ currentLap = 3, laps = 3 })
+  t.assertTrue(final.isFinalLap)
+  t.assertEquals(final.lapLabel, "Final lap")
+  t.assertEquals(lapsView.build({ currentLap = 1, laps = 1 }).isFinalLap, false)
+end)
+
 t.test("results view builds rows from the results JSON", function()
   local view = resultsView.build({
     laps = 1, raceTrack = { name = "Circuito" },
@@ -152,7 +179,10 @@ t.test("results view builds rows from the results JSON", function()
       { position = 3, name = "C", status = "dnf", dnfReason = "disconnected", raceStats = {} },
     },
   })
-  t.assertEquals(view.title, "Circuito  -  1 lap")
+  t.assertEquals(view.title, "Circuito · 1 lap")
+  t.assertTrue(view.rows[1].hasFastestLap, "60 s is the fastest lap")
+  t.assertEquals(view.rows[2].hasFastestLap, false)
+  t.assertEquals(view.rows[3].hasFastestLap, false, "no lap, never the fastest")
   t.assertEquals(view.rows[1].gapToWinner, "")
   t.assertEquals(view.rows[2].gapToWinner, "+1\".500")
   t.assertEquals(view.rows[3].totalTime, "-")

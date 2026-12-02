@@ -79,6 +79,28 @@ function New-ZipFromFolder([string]$sourceFolder, [string]$zipPath, [string]$ent
   }
 }
 
+# The apps' shared Vracer theme (B-16) is pasted into each app.vue: BeamNG's in-game style
+# compiler only imports .scss files it indexed when the UI started, and BeamMP mounts the
+# mod later, so a runtime @use fails and the whole style is dropped.
+$themeImportLine = '@use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)'
+
+function Expand-VracerTheme([string]$staging) {
+  $appsFolder = Join-Path $staging "ui\modules\apps"
+  $themeFolder = Join-Path $appsFolder "VRacerMP-Theme"
+  $theme = [System.IO.File]::ReadAllText((Join-Path $themeFolder "vracerTheme.scss"))
+  Get-ChildItem $appsFolder -Recurse -Filter "app.vue" | ForEach-Object {
+    $app = [System.IO.File]::ReadAllText($_.FullName)
+    if ($app.Contains($themeImportLine)) {
+      [System.IO.File]::WriteAllText($_.FullName, $app.Replace($themeImportLine, $theme))
+    }
+    # Any import left (not in a comment) would make BeamNG drop the app's whole style.
+    if ([System.IO.File]::ReadAllText($_.FullName) -match '(?m)^\s*@(use|import)\s') {
+      throw "$($_.FullName) still imports a stylesheet: it would lose its style in game"
+    }
+  }
+  Remove-Item -Recurse -Force $themeFolder
+}
+
 function Build-Client {
   $staging = Join-Path $repoRoot "export\clientStaging"
   Reset-Folder $staging
@@ -87,6 +109,7 @@ function Build-Client {
     if (Test-Path $itemPath) { Copy-Item $itemPath $staging -Recurse }
   }
   Copy-SharedCode (Join-Path $staging "lua\ge\extensions\vracerMP\shared")
+  Expand-VracerTheme $staging
 
   $clientDestination = Join-Path $exportResources "Client"
   New-Item -ItemType Directory -Force $clientDestination | Out-Null

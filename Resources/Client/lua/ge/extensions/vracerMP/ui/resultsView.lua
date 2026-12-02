@@ -19,7 +19,17 @@ local function getPenaltyText(penaltyMs)
   return timeFormat.formatSignedDifference(penaltyMs, "+")
 end
 
-local function buildRow(racer, myPlayerId)
+-- The quickest best lap among all racers, or nil when nobody completed a lap.
+local function findFastestLapMs(racers)
+  local fastest = nil
+  for _, racer in ipairs(racers) do
+    local bestLapMs = (racer.raceStats or {}).bestLapTime
+    if type(bestLapMs) == "number" and (not fastest or bestLapMs < fastest) then fastest = bestLapMs end
+  end
+  return fastest
+end
+
+local function buildRow(racer, myPlayerId, fastestLapMs)
   local stats = racer.raceStats or {}
   local isFinished = racer.status == "finished"
   return {
@@ -31,6 +41,7 @@ local function buildRow(racer, myPlayerId)
     gapToWinner = (isFinished and stats.gapToWinner and stats.gapToWinner > 0)
       and timeFormat.formatSignedDifference(stats.gapToWinner, "+") or "",
     bestLap = timeFormat.formatDisplayTime(stats.bestLapTime),
+    hasFastestLap = fastestLapMs ~= nil and stats.bestLapTime == fastestLapMs, -- shown green (B-16)
     status = getStatusText(racer),
     isFinished = isFinished,
     isMe = racer.id == myPlayerId,
@@ -40,7 +51,7 @@ end
 local function getTitle(results)
   local track = results.raceTrack or {}
   local laps = results.laps or 0
-  return string.format("%s  -  %d %s", track.name or "", laps, laps == 1 and "lap" or "laps")
+  return string.format("%s · %d %s", track.name or "", laps, laps == 1 and "lap" or "laps")
 end
 
 local function getCloseText(secondsUntilClose)
@@ -51,9 +62,11 @@ end
 -- myPlayerId: our row is highlighted. secondsUntilClose: shown while the results auto-close.
 local function build(results, myPlayerId, secondsUntilClose)
   if not results then return HIDDEN end
+  local racers = results.racers or {}
+  local fastestLapMs = findFastestLapMs(racers)
   local rows = {}
-  for index, racer in ipairs(results.racers or {}) do
-    rows[index] = buildRow(racer, myPlayerId)
+  for index, racer in ipairs(racers) do
+    rows[index] = buildRow(racer, myPlayerId, fastestLapMs)
   end
   return { visible = true, title = getTitle(results), rows = rows, closeText = getCloseText(secondsUntilClose) }
 end

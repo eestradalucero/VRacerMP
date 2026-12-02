@@ -33,11 +33,14 @@ local function getDnfTimeoutText(seconds)
   return tostring(seconds) .. " s"
 end
 
--- "Server record: 1:24.120 - Ana (etk800)" (B-8), or nil when the track has none yet.
-local function getServerRecordText(record)
+-- The track's server lap record (B-8): { time = "01'24\".120", holder = "Ana · etk800" }, or nil
+-- when the track has none yet. The app shows the time in green on a plate (B-16).
+local function buildServerRecord(record)
   if not record then return nil end
-  return string.format("Server record: %s - %s (%s)", timeFormat.formatDisplayTime(record.lapTimeMs),
-    tostring(record.name), tostring(record.model))
+  return {
+    time = timeFormat.formatDisplayTime(record.lapTimeMs),
+    holder = tostring(record.name) .. " · " .. tostring(record.model),
+  }
 end
 
 -- "Track 2 of 4 here" when several tracks share the start area (B-13), else nil.
@@ -71,7 +74,7 @@ local function build(track, lobby, myPlayerId, lapRecord, trackChoice)
     isClosedTrack = track.closed,
     laps = lobby and lobby.laps or track.defaultLaps,
     dnfTimeoutText = getDnfTimeoutText(lobby and lobby.dnfTimeoutSeconds),
-    serverRecordText = getServerRecordText(lapRecord),
+    serverRecord = buildServerRecord(lapRecord),
     ownerText = lobby and lobby.serverOwned and "Run by the server" or nil, -- created by command (B-4)
     racers = buildRacerRows(lobby or {}, myPlayerId),
   }
