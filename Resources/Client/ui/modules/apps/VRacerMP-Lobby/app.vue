@@ -1,9 +1,10 @@
 <!--
   VRacerMP lobby (REG-1 .. REG-6, Vracer look B-16): shown at a track's start area or while
   registered. Register is the red button, Start race the green one (the only green button).
-  Also shows the track's server lap record (B-8). When several tracks share the start area,
-  arrows beside the name pick the track (B-13). The mission's preview picture and description
-  show under the name when the mission has them.
+  When several tracks share the start area, arrows beside the name pick the track (B-13). The
+  mission's preview picture and description show under the name when the mission has them.
+  Order (B-17): track, picture, description, status, race settings and racers, buttons, then
+  the track's 10 best lap times (all cars; the record in green, our own row marked).
   Lua sends what to show and what the player may do in the "VRacerMPLobby" event;
   buttons are sent back as actions to vracerMP_main.handleUiAction.
 -->
@@ -22,10 +23,6 @@
     <img v-if="view.trackPreviewPath" class="track-preview" :src="view.trackPreviewPath" alt="" />
     <div v-if="view.trackDescription" class="track-description">{{ view.trackDescription }}</div>
 
-    <div v-if="view.serverRecord" class="record-plate">
-      <span class="label">Server record</span>
-      <span class="record-value"><span class="record-time">{{ view.serverRecord.time }}</span> {{ view.serverRecord.holder }}</span>
-    </div>
     <div class="status">{{ view.statusText }}</div>
     <div v-if="view.ownerText" class="status">{{ view.ownerText }}</div>
 
@@ -62,6 +59,19 @@
       <BngButton v-if="view.canRegister" accent="custom_old" class="vr-primary" @click="sendAction('register')">Register</BngButton>
       <BngButton v-if="view.isRegistered" accent="custom_old" class="vr-secondary" @click="sendAction('unregister')">Unregister</BngButton>
       <BngButton v-if="view.isOwner" accent="custom_old" class="vr-go" @click="sendAction('startRace')">Start race</BngButton>
+    </div>
+
+    <div class="top-lap-times">
+      <div class="label">Top 10 &middot; all cars</div>
+      <template v-if="view.hasTopLapTimes">
+        <div v-for="row in view.topLapTimes" :key="row.place" class="top-lap-time" :class="{ me: row.isMe }">
+          <span class="top-place">{{ row.place }}</span>
+          <span class="top-name">{{ row.name }}</span>
+          <span class="top-model">{{ row.model }}</span>
+          <span class="top-time" :class="{ record: row.isRecord }">{{ row.time }}</span>
+        </div>
+      </template>
+      <div v-else class="status">No laps on this track yet.</div>
     </div>
   </div>
 </template>
@@ -100,6 +110,11 @@ onMounted(() => sendAction("refresh"))
   gap: 0.5em;
   padding: 0.7em 0.8em;
   overflow-y: auto;
+
+  // The panel scrolls when the top lap times do not fit; nothing is squeezed instead.
+  > * {
+    flex-shrink: 0;
+  }
 }
 
 .kicker,
@@ -140,28 +155,6 @@ onMounted(() => sendAction("refresh"))
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: $radius;
-}
-
-// The record on a navy plate, its time in green.
-.record-plate {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.6em;
-  padding: 0.35em 0.6em;
-  background: $navy;
-  border-radius: $radius;
-}
-
-.record-value {
-  @include data;
-  color: $silver;
-  font-weight: 500;
-}
-
-.record-time {
-  @include data;
-  color: $green;
 }
 
 .settings {
@@ -228,7 +221,62 @@ onMounted(() => sendAction("refresh"))
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.4em;
-  margin-top: auto;
+}
+
+// Place, name, car, time; the columns line up across rows. Spacing is padding, not a column
+// gap, so our own row's background reads as one band.
+.top-lap-times {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  row-gap: 0.1em;
+  padding-top: 0.4em;
+  border-top: 1px solid $hud-line;
+
+  > .label,
+  > .status {
+    grid-column: 1 / -1;
+  }
+}
+
+.top-lap-time {
+  display: contents;
+}
+
+.top-lap-time > span {
+  padding: 0.1em 0.3em;
+}
+
+.top-lap-time.me > span {
+  background: $hud-row;
+}
+
+.top-lap-time.me > .top-place {
+  box-shadow: inset 3px 0 0 $red;
+}
+
+.top-place {
+  @include display;
+  min-width: 1.2em;
+}
+
+.top-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-model {
+  font-size: 0.85em;
+  color: $silver;
+}
+
+.top-time {
+  @include data;
+  text-align: right;
+
+  &.record {
+    color: $green;
+  }
 }
 
 .vr-primary {

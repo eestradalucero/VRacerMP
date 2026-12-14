@@ -5,7 +5,7 @@ local protocol = require("vracerMP/shared/protocol")
 local RaceRegistry = require("vracerMP/races/raceRegistry")
 local RaceCoordinator = require("vracerMP/coordinator/raceCoordinator")
 local ResultsAnnouncer = require("vracerMP/results/resultsAnnouncer")
-local LapRecords = require("vracerMP/records/lapRecords")
+local TopLapTimes = require("vracerMP/records/topLapTimes")
 local TrackDirectory = require("vracerMP/tracks/trackDirectory")
 local CommandEntryPoints = require("vracerMP/commands/commandEntryPoints")
 local commandList = require("vracerMP/commands/commandList")
@@ -28,7 +28,7 @@ local function newSetup(testingCommands)
   local events = fakes.newPluginEvents()
   local coordinator = RaceCoordinator.new({
     registry = registry, network = network, playerDirectory = playerDirectory,
-    resultsAnnouncer = ResultsAnnouncer.new(network), lapRecords = LapRecords.new(),
+    resultsAnnouncer = ResultsAnnouncer.new(network), topLapTimes = TopLapTimes.new(),
     trackDirectory = trackDirectory, pluginEvents = events,
   })
   local setup = { clock = clock, network = network, registry = registry, coordinator = coordinator,

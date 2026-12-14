@@ -11,7 +11,7 @@ local StartAreaChoice = require("vracerMP/tracks/startAreaChoice")
 local startAreaVisibility = require("vracerMP/tracks/startAreaVisibility")
 local StartAreaMarkers = require("vracerMP/tracks/startAreaMarkers")
 local LobbyStore = require("vracerMP/lobby/lobbyStore")
-local LapRecordStore = require("vracerMP/lobby/lapRecordStore")
+local TopLapTimesStore = require("vracerMP/lobby/topLapTimesStore")
 local timeFormat = require("vracerMP/shared/timeFormat")
 local RaceSession = require("vracerMP/race/raceSession")
 local playerVehicle = require("vracerMP/race/playerVehicle")
@@ -47,7 +47,7 @@ function ClientController.new()
   local self = setmetatable({}, ClientController)
   self.tracks = {}
   self.lobbyStore = LobbyStore.new()
-  self.lapRecordStore = LapRecordStore.new()
+  self.topLapTimesStore = TopLapTimesStore.new()
   self.session = nil
   self.results = nil
   self.isListening = false
@@ -95,7 +95,7 @@ end
 function ClientController:loadLevel()
   self.tracks = trackCatalog.loadTracksForLevel(getCurrentLevelIdentifier())
   self.lobbyStore:clear()
-  self.lapRecordStore:clear()
+  self.topLapTimesStore:clear()
   self.levelLoaded = true
   self.isWelcomed = false
   self.secondsUntilLobbyRequest = 0
@@ -209,8 +209,8 @@ local function handlePenalty(self, payload)
   showNotice(getPenaltyNotice(payload))
 end
 
-local function handleLapRecord(self, record)
-  self.lapRecordStore:saveRecord(record)
+local function handleTopLapTimes(self, topLapTimes)
+  self.topLapTimesStore:saveTopLapTimes(topLapTimes)
 end
 
 local messageHandlers = {
@@ -225,7 +225,7 @@ local messageHandlers = {
   [toClient.raceResults] = handleRaceResults,
   [toClient.notice] = handleNotice,
   [toClient.penalty] = handlePenalty,
-  [toClient.lapRecord] = handleLapRecord,
+  [toClient.topLapTimes] = handleTopLapTimes,
   [toClient.welcome] = handleWelcome,
 }
 
@@ -278,12 +278,13 @@ end
 local function buildViews(self)
   if uiBridge.isLayoutEditorOpen() then return sampleViews.build() end
   local myPlayerId = clientNetwork.getMyPlayerId()
+  local me = { playerId = myPlayerId, name = clientNetwork.getMyName() }
   refreshPanelTrackAndLobby(self, myPlayerId)
   return {
-    lobby = lobbyView.build(self.panelTrack, self.panelLobby, myPlayerId,
-      self.panelTrack and self.lapRecordStore:findRecord(self.panelTrack.missionId), self.panelTrackChoice),
+    lobby = lobbyView.build(self.panelTrack, self.panelLobby, me,
+      self.panelTrack and self.topLapTimesStore:findEntries(self.panelTrack.missionId), self.panelTrackChoice),
     raceInfo = self.session and raceInfoView.build(self.session:getHudData(),
-      self.lapRecordStore:findRecord(self.session.track.missionId)) or raceInfoView.HIDDEN,
+      self.topLapTimesStore:findRecord(self.session.track.missionId)) or raceInfoView.HIDDEN,
     deltas = self.deltaDisplay:getView(self.session ~= nil),
     laps = self.session and lapsView.build(self.session:getHudData()) or lapsView.HIDDEN,
     countdown = self.countdown:getView(),

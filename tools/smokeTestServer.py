@@ -104,7 +104,7 @@ def main():
                                              "raceTimeMs": crossing * 9000, "lapCompleted": crossing == 3})
         print("gap:", last("vracerMP_gap", 0), "| standings P:",
               [e["id"] for e in last("vracerMP_standings", 0)["entries"]])
-    print("lap record:", last("vracerMP_lapRecord"))
+    print("top lap times:", last("vracerMP_topLapTimes"))
     print("finished:", last("vracerMP_racerFinished", 0))
     advance(35)
     results = last("vracerMP_raceResults", 0)

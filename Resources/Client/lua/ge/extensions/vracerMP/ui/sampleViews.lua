@@ -23,7 +23,12 @@ local SAMPLE_HUD = {
   bestLapMs = 51234, pathnodesPassed = 7, pathnodeCount = 19, penaltyMs = 10000,
 }
 
-local SAMPLE_RECORD = { lapTimeMs = 50980, name = "Racer Two", model = "etk800" }
+local SAMPLE_TOP_LAP_TIMES = {
+  { lapTimeMs = 50980, name = "Racer Two", model = "etk800" },
+  { lapTimeMs = 51234, name = "You", model = "covet" },
+  { lapTimeMs = 53100, name = "Racer Three", model = "pickup" },
+}
+local SAMPLE_ME = { playerId = 1, name = "You" }
 
 -- Both deltas on, so they can be placed in the layout editor.
 local SAMPLE_DELTAS = {
@@ -44,8 +49,8 @@ local SAMPLE_RESULTS = {
 
 local function build()
   return {
-    lobby = lobbyView.build(SAMPLE_TRACK, SAMPLE_LOBBY, 1, SAMPLE_RECORD, { index = 2, count = 4 }),
-    raceInfo = raceInfoView.build(SAMPLE_HUD, SAMPLE_RECORD),
+    lobby = lobbyView.build(SAMPLE_TRACK, SAMPLE_LOBBY, SAMPLE_ME, SAMPLE_TOP_LAP_TIMES, { index = 2, count = 4 }),
+    raceInfo = raceInfoView.build(SAMPLE_HUD, SAMPLE_TOP_LAP_TIMES[1]),
     deltas = SAMPLE_DELTAS,
     laps = lapsView.build(SAMPLE_HUD),
     countdown = { visible = true, text = "3", animationKey = 0, isGo = false },

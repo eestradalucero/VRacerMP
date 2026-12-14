@@ -143,11 +143,11 @@ t.test("the start area is marked while registration is possible", function()
   t.assertEquals(controller.startAreaMarkers.shownTracks[1].missionId, "testlevel/timeTrial/001-Test")
 end)
 
-t.test("the lobby shows the track's server lap record", function()
-  serverSends("vracerMP_lapRecord", { missionId = "testlevel/timeTrial/001-Test", trackName = "Circuito",
-    lapTimeMs = 84120, name = "Ana", model = "etk800" })
+t.test("the lobby shows the track's top lap times", function()
+  serverSends("vracerMP_topLapTimes", { missionId = "testlevel/timeTrial/001-Test", trackName = "Circuito",
+    entries = { { lapTimeMs = 84120, name = "Ana", model = "etk800" } } })
   runFrames(1)
-  t.assertEquals(lastUiView("VRacerMPLobby").serverRecord.time, "01'24\".120")
+  t.assertEquals(lastUiView("VRacerMPLobby").topLapTimes[1].time, "01'24\".120")
 end)
 
 t.test("in a start area the lobby app offers registration", function()
