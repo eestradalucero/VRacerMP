@@ -33,14 +33,21 @@ local function getDnfTimeoutText(seconds)
   return tostring(seconds) .. " s"
 end
 
--- The track's server lap record (B-8): { time = "01'24\".120", holder = "Ana · etk800" }, or nil
--- when the track has none yet. The app shows the time in green on a plate (B-16).
-local function buildServerRecord(record)
-  if not record then return nil end
-  return {
-    time = timeFormat.formatDisplayTime(record.lapTimeMs),
-    holder = tostring(record.name) .. " · " .. tostring(record.model),
-  }
+-- The track's 10 best lap times, all cars (B-17): { place, name, model, time, isRecord, isMe }.
+-- The first row is the server record (green in the app); our own row is marked.
+local function buildTopLapTimeRows(entries, myName)
+  local rows = {}
+  for index, entry in ipairs(entries or {}) do
+    rows[index] = {
+      place = index,
+      name = tostring(entry.name),
+      model = tostring(entry.model),
+      time = timeFormat.formatDisplayTime(entry.lapTimeMs),
+      isRecord = index == 1,
+      isMe = myName ~= nil and entry.name == myName,
+    }
+  end
+  return rows
 end
 
 -- "Track 2 of 4 here" when several tracks share the start area (B-13), else nil.
@@ -50,10 +57,13 @@ local function getTrackChoiceText(trackChoice)
 end
 
 -- track: TrackInfo of the start area (or of our race). lobby: its lobby, or nil.
--- lapRecord: the track's server lap record, or nil.
+-- me: { playerId, name? } of this player.
+-- topLapTimeEntries: the track's top lap times, fastest first (TopLapTimesStore), or nil.
 -- trackChoice: { index, count } at a start area (B-13), nil once we are in a race.
-local function build(track, lobby, myPlayerId, lapRecord, trackChoice)
+local function build(track, lobby, me, topLapTimeEntries, trackChoice)
   if not track then return HIDDEN end
+  local myPlayerId = me.playerId
+  local topLapTimes = buildTopLapTimeRows(topLapTimeEntries, me.name)
   local isRegistrationOpen = lobby == nil or lobby.state == "registering"
   local isRegistered = LobbyStore.isPlayerRegistered(lobby, myPlayerId)
   local isOwner = LobbyStore.isPlayerOwner(lobby, myPlayerId)
@@ -74,7 +84,8 @@ local function build(track, lobby, myPlayerId, lapRecord, trackChoice)
     isClosedTrack = track.closed,
     laps = lobby and lobby.laps or track.defaultLaps,
     dnfTimeoutText = getDnfTimeoutText(lobby and lobby.dnfTimeoutSeconds),
-    serverRecord = buildServerRecord(lapRecord),
+    topLapTimes = topLapTimes,
+    hasTopLapTimes = #topLapTimes > 0, -- an empty list reaches the app as {}, not []
     ownerText = lobby and lobby.serverOwned and "Run by the server" or nil, -- created by command (B-4)
     racers = buildRacerRows(lobby or {}, myPlayerId),
   }

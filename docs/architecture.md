@@ -204,7 +204,7 @@ Resources/
       races/raceSettings.lua          -- class RaceSettings (pure)
       races/trackRef.lua              -- class TrackRef (pure)
       races/standings.lua             -- positions (pure functions); final order includes penalties
-      records/lapRecords.lua          -- class LapRecords: fastest laps since start, per track and model (B-8)
+      records/topLapTimes.lua         -- class TopLapTimes: each track's 10 best laps since start (B-17)
       races/gapTracker.lua            -- class GapTracker (pure)
       network/serverNetwork.lua       -- send / broadcast / decode (edge: MP.*)
       network/playerDirectory.lua     -- player names and BeamMP ids (edge: MP.*)
@@ -230,7 +230,7 @@ Resources/
       tracks/startAreaVisibility.lua  -- which start areas show a marker: open for registration (pure, REG-13)
       tracks/startAreaMarkers.lua     -- the only file that touches BeamNG's missionMarker (column fallback)
       lobby/lobbyStore.lua            -- class LobbyStore: latest lobby of every race (pure)
-      lobby/lapRecordStore.lua        -- class LapRecordStore: each track's server lap record (pure, B-8)
+      lobby/topLapTimesStore.lua      -- class TopLapTimesStore: each track's top lap times (pure, B-17)
       race/raceSession.lua            -- class RaceSession: our car's race, HUD data
       race/raceEngineAdapter.lua      -- the only file that touches gameplay/race/race.lua
       race/markerAdapter.lua          -- the only file that touches race_marker / sideColumnMarker
@@ -457,3 +457,4 @@ None open. A-1 to A-7 were all accepted on 2026-11-08:
 | 2026-11-23 | Zips renamed (B-14): `VRacerMP-client.zip` (players' mod, server `Resources/Client`) and `VRacerMP-server.zip` (upload for hosts), so they are not mixed up. The server zip still holds a `VRacerMP/` folder: `main.lua` expects `Resources/Server/VRacerMP`. An old `VRacerMP.zip` left in `Resources/Client` would make players load the mod twice. |
 | 2026-11-30 | Host upload rules (B-15): `main.lua` appends one literal `";Resources/Server/VRacerMP/?.lua"` to `package.path` (the host refuses any other form; our modules are still found, since no earlier path has a `vracerMP/` folder). `tools/checkHostRules.py` scans the server zip for the known rules, because only the host checks them, not the local server. |
 | 2026-12-01 | Vracer look (B-16): the apps follow the Vracer Identity Guidelines (navy HUD panels with a red top rule, red primary / green Go / outline buttons, green for records, fastest lap and GO). One shared `ui/modules/apps/VRacerMP-Theme/vracerTheme.scss` holds the tokens and mixins; each app's style starts with `@use "../VRacerMP-Theme/vracerTheme.scss" as *;`, and `tools/build.ps1` pastes the theme in place of that line (and leaves the theme folder out of the zip). A runtime import cannot work: BeamNG's in-game style compiler only imports .scss files it indexed when the UI started, BeamMP mounts the mod later, and a failed import drops the app's whole style (first in-game test, 2026-12-01). The build stops if an app would still import a stylesheet. Fonts are BeamNG's own: Kanit ExtraBold Italic (declared from `/ui/common`) for display, Noto Sans for text; nothing is downloaded or shipped. Buttons stay `BngButton` with `accent="custom_old"`, coloured through its `--bng-button-custom-*` variables. The Lua views now send pieces (place number and suffix, label / value rows, lap and total, record time and holder, fastest lap) so the apps can style each part. |
+| 2026-12-02 | Top 10 lap times (B-17): `TopLapTimes` replaces `LapRecords` (the per-model records were never shown and are dropped; B-10's divisions will be by horsepower). Each track keeps 10 entries, one per player matched by name, so a player pushed out is simply forgotten: their next lap must beat #10 anyway. The race outcome carries `rawLapTimeMs` (lap without its penalties) for it. One `topLapTimes` message carries a track's whole list (10 short rows), sent on every change; protocol version 2. The client marks our row by our BeamMP name (`MPConfig.getNickname`, when the BeamMP client has it). `build.bat` at the repository root runs the build and the host-rules check. |

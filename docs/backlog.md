@@ -24,13 +24,15 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-4 | Commands (console, chat, plugins) + `docs/commands.md` | Done (tested 2026-11-16) |
 | B-2 | Race information UI changes | Done (tested 2026-11-16) |
 | B-9 | English and Spanish translations (BabelEdit) | Later (last, maybe a future session) |
-| B-10 | Rankings: best time per player, per car and overall | Later (to discuss) |
+| B-10 | Ranking divisions by horsepower, plus overall | Waiting (user researches off-road horsepower classes) |
 | B-11 | Race-only prefabs, loaded on racing clients and removed at the end | Waiting (user learns the single-player setup first) |
 | B-12 | VracerControl requests: plugin queries + `tracksUpdated` (v2), `remove --all`, `finish` | Done (tested 2026-11-23) |
 | B-13 | Track picker at start areas shared by several tracks | Done (tested 2026-11-23) |
 | B-14 | Rename the zips: `VRacerMP-client.zip` and `VRacerMP-server.zip` | Done (tested 2026-11-23) |
 | B-15 | Hotfix: host refused v0.1.1 (`package.path`); host-rules check | Done (accepted by the host and tested there, 2026-11-30) |
 | B-16 | Vracer look for the apps (identity guidelines); bigger lap count | Done (tested 2026-12-02) |
+| B-17 | Top 10 lap times per track (all cars), shown in the lobby; `build.bat` | Done (tested 2026-12-14, also on the hosted server) |
+| B-18 | Keep the top lap times across server restarts, within the host's upload rules | Later (to think about) |
 
 ---
 
@@ -155,18 +157,30 @@ Kept as the base for future penalties (speed zones, vehicle repairs, …):
 - Only player-facing UI is translated. Commands, code and logs stay in English. Server notices
   are sent as a key + values so each player sees their own language.
 
-### B-10 Rankings (idea, to discuss before building)
-- Per track: the best times and who set them, so players can see where they stand.
-- **One entry per player:** their best time only.
-- Two views: **per car** (vehicle model) and **overall** (all cars mixed).
-- Shown at registration (the lobby panel looks like the right place).
-- Builds on B-8: lap times are already stored per track and per vehicle model.
-- Open questions:
-  - Best **lap** or best **race** time, or both?
-  - How long it lasts: in memory since the server started (like B-8), or kept across restarts?
-    Keeping it would need storage, and we agreed not to write files on the server.
-  - How many entries to show in the lobby (top 10? your own place?).
-  - Do penalty laps count (B-8: yes)?
+### B-10 Ranking divisions (waiting)
+- Divisions by **horsepower**, plus the overall ranking (B-17 is the overall top 10).
+- Waiting: the user researches off-road horsepower categories to set the division limits.
+- Earlier ideas: one entry per player; shown at registration. Open: best lap or best race time,
+  and whether rankings outlive a server restart (we agreed not to write files on the server).
+
+### B-17 Top 10 lap times per track (agreed 2026-12-02, from a preview)
+- Replaces B-8's single server record: each track keeps its 10 best lap times, all cars mixed.
+- **One entry per player** (their best lap); equal times keep the earlier lap ahead.
+- Penalty laps count **as driven**: the penalty goes to the race total, not to the lap here.
+- In memory only: a restart clears it (B-18 is about keeping it).
+- Lobby order (layout A, changed): track, picture, description, status ("No race yet…"),
+  race settings and racers, buttons (Register…), then the top 10 (place, name, car, time; the
+  record in green, your own row marked). The panel scrolls when it does not fit.
+- The race info "Server record" row and the chat line for a new record stay: they use #1.
+- `build.bat` at the repository root builds both zips and runs the host-rules check.
+
+### B-18 Keep the top lap times across restarts (later)
+- Today they live in server memory only: a server restart clears them.
+- The host's upload rules refuse plugins that write files through `io`, use the network or
+  run programs, and we agreed not to fill the server with files. To think about: what the
+  host allows for keeping data (a BeamMP or host storage API, one small file if the host
+  allows it, or an outside service such as VracerControl keeping them and sending them back
+  through the plugin interface on start).
 
 ### B-16 Vracer look (agreed 2026-12-01, from two previews)
 - The six apps follow the Vracer Identity Guidelines (`Vracer Identity Guidelines/Brand
@@ -247,7 +261,6 @@ plus a web app for the venue; it only uses the documented plugin interface.
   (`vehicleRepair`), …
 - Multiple races on the same track at the same time.
 - Branching tracks.
-- Server lap record split per vehicle (B-8 stores it already; likely part of B-10 Rankings).
 - Grid freeze (START-3), jump-start penalty (START-7), continuous positions (UI-3), finish
   line marker (VIS-4), optional results file (LOG-3), BeamMP-only track config (TRK-8),
   reset/recover policy as a race setting (TIME-6).
@@ -275,3 +288,4 @@ plus a web app for the venue; it only uses the documented plugin interface.
 | 2026-11-23 | B-14 zips renamed: `VRacerMP-client.zip` and `VRacerMP-server.zip`. |
 | 2026-11-30 | B-15 hotfix: `package.path` in the form the host accepts; `tools/checkHostRules.py` before uploads. |
 | 2026-12-02 | B-16 Vracer look for the six apps (identity guidelines, BeamNG fonts); bigger lap count with "Final lap". |
+| 2026-12-14 | B-17 top 10 lap times per track in the lobby (one per player, laps as driven); `build.bat`. |

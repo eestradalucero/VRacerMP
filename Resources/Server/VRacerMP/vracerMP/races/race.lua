@@ -300,10 +300,17 @@ local function getLapTimeIfCompleted(racer, lapsBefore)
   return racer.lapTimesMs[#racer.lapTimesMs]
 end
 
+local function getRawLapTimeIfCompleted(racer, lapsBefore)
+  local lapTimeMs = getLapTimeIfCompleted(racer, lapsBefore)
+  if not lapTimeMs then return nil end
+  return lapTimeMs - racer.lapPenaltiesMs[#racer.lapPenaltiesMs]
+end
+
 -- crossing = { crossingNumber, raceTimeMs, lapCompleted }
 -- Returns an outcome table, or nil and a reason when the crossing is ignored:
 --   { racer, gap = { aheadPlayerId, gapMs }?, finished = bool, isPlausible = bool, serverElapsedMs,
---     lapTimeMs? (when a lap was completed, penalties included) }
+--     lapTimeMs? (when a lap was completed, penalties included),
+--     rawLapTimeMs? (the same lap as driven, without penalties: B-17's top ten) }
 function Race:recordCrossing(playerId, crossing)
   if self.state ~= raceState.running then return nil, "race is not running" end
   local racer = self:getRacer(playerId)
@@ -326,6 +333,7 @@ function Race:recordCrossing(playerId, crossing)
     isPlausible = isPlausible,
     serverElapsedMs = serverElapsedMs,
     lapTimeMs = getLapTimeIfCompleted(racer, lapsBefore),
+    rawLapTimeMs = getRawLapTimeIfCompleted(racer, lapsBefore),
   }
 end
 

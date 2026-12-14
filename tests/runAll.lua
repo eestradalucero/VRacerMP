@@ -8,7 +8,7 @@ local testFiles = {
   "tests/shared/jsonEncoderTest.lua",
   "tests/server/raceTest.lua",
   "tests/server/raceCoordinatorTest.lua",
-  "tests/server/lapRecordsTest.lua",
+  "tests/server/topLapTimesTest.lua",
   "tests/server/commandLineTest.lua",
   "tests/server/commandsTest.lua",
   "tests/client/gridBuilderTest.lua",

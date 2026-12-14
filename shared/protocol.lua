@@ -3,7 +3,7 @@
 
 local M = {}
 
-M.version = 1
+M.version = 2 -- 2: topLapTimes replaces lapRecord (B-17)
 
 -- Client -> server
 M.toServer = {
@@ -28,9 +28,9 @@ M.toClient = {
   racerFinished = "vracerMP_racerFinished",
   raceResults = "vracerMP_raceResults",
   notice = "vracerMP_notice",
-  penalty = "vracerMP_penalty",     -- to the racer who got a time penalty
-  lapRecord = "vracerMP_lapRecord", -- a track's server lap record (B-8)
-  welcome = "vracerMP_welcome",     -- answer to requestLobbies: the client stops asking
+  penalty = "vracerMP_penalty",         -- to the racer who got a time penalty
+  topLapTimes = "vracerMP_topLapTimes", -- a track's 10 best lap times (B-17)
+  welcome = "vracerMP_welcome",         -- answer to requestLobbies: the client stops asking
 }
 
 -- Server <-> other server plugins (B-4, v2 in B-12; see docs/commands.md). Server only.

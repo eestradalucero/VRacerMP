@@ -78,8 +78,9 @@ so remove or update them after changing a track; every racer must use the same r
 ## Development
 - **Docs:** [requirements](docs/requirements.md), [architecture](docs/architecture.md),
   [protocol](docs/protocol.md), [backlog](docs/backlog.md) (what's pending and done).
-- **Build:** `powershell -ExecutionPolicy Bypass -File tools/build.ps1` writes
-  `export/Resources`. Add `-ServerPath "<your BeamMP server folder>"` to install it there.
+- **Build:** double-click `build.bat` (or run `build.bat "<your BeamMP server folder>"` to also
+  install on that server). It runs `tools/build.ps1`, which writes `export/Resources`
+  (`VRacerMP-server.zip` and `VRacerMP-client.zip`), then the host-rules check below.
 - **Tests:** `python -m pip install --user lupa`, then `python tools/runTests.py`
   (runs on Lua 5.3 like the server and LuaJIT like the game).
 - **Server smoke test:** after building, `python tools/smokeTestServer.py`.

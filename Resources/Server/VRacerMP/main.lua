@@ -15,7 +15,7 @@ local log = require("vracerMP/util/serverLog").log
 local ServerClock = require("vracerMP/util/serverClock")
 local RaceRegistry = require("vracerMP/races/raceRegistry")
 local ResultsAnnouncer = require("vracerMP/results/resultsAnnouncer")
-local LapRecords = require("vracerMP/records/lapRecords")
+local TopLapTimes = require("vracerMP/records/topLapTimes")
 local TrackDirectory = require("vracerMP/tracks/trackDirectory")
 local RaceCoordinator = require("vracerMP/coordinator/raceCoordinator")
 local CommandEntryPoints = require("vracerMP/commands/commandEntryPoints")
@@ -36,7 +36,7 @@ local coordinator = RaceCoordinator.new({
   network = serverNetwork,
   playerDirectory = playerDirectory,
   resultsAnnouncer = ResultsAnnouncer.new(serverNetwork),
-  lapRecords = LapRecords.new(),
+  topLapTimes = TopLapTimes.new(),
   trackDirectory = trackDirectory,
   pluginEvents = pluginEvents,
 })
