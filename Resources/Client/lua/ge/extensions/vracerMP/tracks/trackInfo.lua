@@ -57,19 +57,21 @@ local function isNonEmptyString(value)
 end
 
 -- missionFolder: the folder holding info.json, e.g. "/gameplay/missions/<level>/timeTrial/<mission>/"
--- missionTexts (optional): { title, description, previewPath }, the mission's title and
--- description already translated, and its preview picture (B-13). The track is named after
--- the mission, as BeamNG's map shows it; race files are often just called "Path".
-function TrackInfo.fromMissionFiles(missionFolder, info, raceData, missionTexts)
-  missionTexts = missionTexts or {}
+-- missionExtras (optional): { title, description, previewPath, prefabPaths }, the mission's
+-- title and description already translated, its preview picture (B-13) and its race-only
+-- prefab files (B-11). The track is named after the mission, as BeamNG's map shows it; race
+-- files are often just called "Path".
+function TrackInfo.fromMissionFiles(missionFolder, info, raceData, missionExtras)
+  missionExtras = missionExtras or {}
   local self = setmetatable({}, TrackInfo)
   local classification = raceData.classification or {}
   self.missionId = getMissionId(missionFolder)
   self.raceFilePath = (missionFolder:gsub("/+$", "")) .. "/race.race.json"
   self.level = (info.startTrigger and info.startTrigger.level) or self.missionId:match("^[^/]+")
-  self.name = (isNonEmptyString(missionTexts.title) and missionTexts.title) or raceData.name or info.name or self.missionId
-  self.description = isNonEmptyString(missionTexts.description) and missionTexts.description or nil
-  self.previewPath = missionTexts.previewPath
+  self.name = (isNonEmptyString(missionExtras.title) and missionExtras.title) or raceData.name or info.name or self.missionId
+  self.description = isNonEmptyString(missionExtras.description) and missionExtras.description or nil
+  self.previewPath = missionExtras.previewPath
+  self.prefabPaths = missionExtras.prefabPaths or {}
   self.closed = classification.closed == true
   self.branching = classification.branching == true
   self.defaultLaps = readDefaultLaps(info, raceData, self.closed)

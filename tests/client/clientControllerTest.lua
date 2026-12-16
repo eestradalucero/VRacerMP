@@ -15,11 +15,12 @@ local RACE_DATA = {
 }
 local INFO = { missionType = "timeTrial", startTrigger = { level = "testlevel", pos = { 0, 0, 0 }, radius = 10 } }
 local MISSION = "/gameplay/missions/testlevel/timeTrial/001-Test"
+local MAIN_PREFAB = MISSION .. "/mainPrefab.prefab.json"
 
 local function installGlobals()
   FS = {
     findFiles = function() return { MISSION .. "/info.json" } end,
-    fileExists = function(_, path) return path == MISSION .. "/preview.jpg" end,
+    fileExists = function(_, path) return path == MISSION .. "/preview.jpg" or path == MAIN_PREFAB end,
   }
   jsonReadFile = function(path)
     if path == MISSION .. "/info.json" then return INFO end
@@ -83,10 +84,20 @@ function FakeMarkers.new() return setmetatable({ shownTracks = {} }, FakeMarkers
 function FakeMarkers:render(tracks) self.shownTracks = tracks end
 function FakeMarkers:clear() self.shownTracks = {} end
 
+-- Fake prefab adapter (B-11): the scene is a table of spawned prefab names -> files.
+local fakePrefabScene = {}
+local FakePrefabAdapter = {
+  containsVehicle = function() return false end,
+  spawn = function(name, path) fakePrefabScene[name] = path return true end,
+  remove = function(name) local existed = fakePrefabScene[name] ~= nil fakePrefabScene[name] = nil return existed end,
+  reloadCollision = function() end,
+}
+
 local function loadController()
   installGlobals()
   package.loaded["vracerMP/race/raceSession"] = FakeSession
   package.loaded["vracerMP/tracks/startAreaMarkers"] = FakeMarkers
+  package.loaded["vracerMP/race/prefabAdapter"] = FakePrefabAdapter
   package.loaded["vracerMP/controller/clientController"] = nil
   return require("vracerMP/controller/clientController")
 end
@@ -176,6 +187,10 @@ t.test("owner sees settings; laps button sends a configure", function()
   t.assertEquals(lastServerMessage("vracerMP_configure").laps, 3)
 end)
 
+t.test("registering shows the track's race prefabs, on this client only (B-11)", function()
+  t.assertEquals(fakePrefabScene.vracerMP_racePrefab_1, MAIN_PREFAB)
+end)
+
 t.test("DNF time steps down to 0 (no limit) but not below", function()
   serverSends("vracerMP_lobbyUpdated", { raceId = "r-1", missionId = "testlevel/timeTrial/001-Test", state = "registering",
     ownerId = MY_ID, laps = 2, dnfTimeoutSeconds = 20, racers = { { id = MY_ID, name = "Me" } } })
@@ -235,6 +250,13 @@ t.test("retire button sends unregister for our race", function()
   t.assertEquals(lastServerMessage("vracerMP_unregister").raceId, "r-1")
 end)
 
+t.test("retiring removes the race prefabs", function()
+  serverSends("vracerMP_lobbyUpdated", { raceId = "r-1", missionId = "testlevel/timeTrial/001-Test", state = "running",
+    ownerId = MY_ID, laps = 2, racers = { { id = MY_ID, name = "Me", status = "dnf" } } })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1)
+end)
+
 t.test("results of a race we left do not end our new race", function()
   serverSends("vracerMP_raceResults", { raceId = "r-old", laps = 1, raceTrack = { name = "Old" }, racers = {} })
   runFrames(1)
@@ -265,6 +287,23 @@ t.test("results close by themselves after 30 seconds", function()
   t.assertEquals(lastUiView("VRacerMPResults").visible, false)
 end)
 
+t.test("unregistering, or the race being removed, takes the race prefabs away", function()
+  local registered = { raceId = "r-3", missionId = "testlevel/timeTrial/001-Test", state = "registering",
+    ownerId = MY_ID, laps = 2, racers = { { id = MY_ID, name = "Me", status = "registered" } } }
+  serverSends("vracerMP_lobbyUpdated", registered)
+  runFrames(1)
+  t.assertEquals(fakePrefabScene.vracerMP_racePrefab_1, MAIN_PREFAB)
+  serverSends("vracerMP_lobbyUpdated", { raceId = "r-3", missionId = "testlevel/timeTrial/001-Test",
+    state = "registering", ownerId = MY_ID, laps = 2, racers = {} })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1, "unregistered")
+  serverSends("vracerMP_lobbyUpdated", registered)
+  runFrames(1)
+  serverSends("vracerMP_raceRemoved", { raceId = "r-3" })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1, "race ended or cancelled")
+end)
+
 t.test("layout editor shows sample content in every app", function()
   stubs.editing = true
   runFrames(1)
@@ -281,6 +320,7 @@ end)
 
 package.loaded["vracerMP/race/raceSession"] = nil
 package.loaded["vracerMP/tracks/startAreaMarkers"] = nil
+package.loaded["vracerMP/race/prefabAdapter"] = nil
 t.test("an older layout gets the new apps once and loses the old race panel", function()
   local layoutInstaller = require("vracerMP/ui/layoutInstaller")
   stubs.files["/settings/vracerMP/installedLayouts.json"] = { [LAYOUT_FILE] = true } -- before B-2
