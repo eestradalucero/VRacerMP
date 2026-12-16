@@ -25,7 +25,7 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-2 | Race information UI changes | Done (tested 2026-11-16) |
 | B-9 | English and Spanish translations (BabelEdit) | Later (last, maybe a future session) |
 | B-10 | Ranking divisions by horsepower, plus overall | Waiting (user researches off-road horsepower classes) |
-| B-11 | Race-only prefabs, loaded on racing clients and removed at the end | Waiting (user learns the single-player setup first) |
+| B-11 | Race-only prefabs, loaded on racing clients and removed at the end | Done (tested 2026-12-16) |
 | B-12 | VracerControl requests: plugin queries + `tracksUpdated` (v2), `remove --all`, `finish` | Done (tested 2026-11-23) |
 | B-13 | Track picker at start areas shared by several tracks | Done (tested 2026-11-23) |
 | B-14 | Rename the zips: `VRacerMP-client.zip` and `VRacerMP-server.zip` | Done (tested 2026-11-23) |
@@ -245,12 +245,19 @@ plus a web app for the venue; it only uses the documented plugin interface.
   Owner only in chat.
 - Later (not requested yet): a `vracerMP_standingsUpdated` plugin event for a live leaderboard.
 
-### B-11 Race-only prefabs (waiting)
-- Like RaceMP: a track can have prefabs (cones, barriers, props…) used only for that race.
-- They are loaded on the clients that are racing it, and removed when the race ends for them
-  (finish, retire, DNF, cancel, disconnect).
-- Waiting: the user first learns how to set them up for a track in single player, then asks
-  for them to be added to multiplayer.
+### B-11 Race-only prefabs (agreed 2026-12-16)
+- A track can have prefabs (cones, barriers, props…) used only for its races: the mission's
+  `mainPrefab.prefab.json` and `forwardPrefab.prefab.json` (or the older `.prefab`), as
+  BeamNG's own time trials load them. Our races always run forward, so `reversePrefab` is
+  never used.
+- Only players in the race see them: they appear on a player's client when they register
+  (from the lobby or by a command), and go away when they unregister, retire, finish or
+  become DNF, or when the race ends or is cancelled. Leaving the level removes them too.
+- Prefabs with vehicles are refused (a warning in the log): BeamMP would sync those vehicles
+  as the player's cars.
+- The player's copy of the map is never changed: the prefab lives in the running game only,
+  is marked not to be saved even from the World Editor, and leftovers from a Lua reload are
+  deleted by name. Collision is rebuilt after spawning and removing (a short stutter).
 
 ---
 
@@ -289,3 +296,4 @@ plus a web app for the venue; it only uses the documented plugin interface.
 | 2026-11-30 | B-15 hotfix: `package.path` in the form the host accepts; `tools/checkHostRules.py` before uploads. |
 | 2026-12-02 | B-16 Vracer look for the six apps (identity guidelines, BeamNG fonts); bigger lap count with "Final lap". |
 | 2026-12-14 | B-17 top 10 lap times per track in the lobby (one per player, laps as driven); `build.bat`. |
+| 2026-12-16 | B-11 race-only prefabs: a mission's `mainPrefab` / `forwardPrefab` shown only to its registered racers, removed when they leave the race; prefabs with vehicles refused. |

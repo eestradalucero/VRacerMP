@@ -7,7 +7,6 @@ local clientNetwork = require("vracerMP/network/clientNetwork")
 local trackCatalog = require("vracerMP/tracks/trackCatalog")
 local startAreaWatcher = require("vracerMP/tracks/startAreaWatcher")
 local StartAreaChoice = require("vracerMP/tracks/startAreaChoice")
-local StartAreaChoice = require("vracerMP/tracks/startAreaChoice")
 local startAreaVisibility = require("vracerMP/tracks/startAreaVisibility")
 local StartAreaMarkers = require("vracerMP/tracks/startAreaMarkers")
 local LobbyStore = require("vracerMP/lobby/lobbyStore")
@@ -15,6 +14,8 @@ local TopLapTimesStore = require("vracerMP/lobby/topLapTimesStore")
 local timeFormat = require("vracerMP/shared/timeFormat")
 local RaceSession = require("vracerMP/race/raceSession")
 local playerVehicle = require("vracerMP/race/playerVehicle")
+local RacePrefabs = require("vracerMP/race/racePrefabs")
+local prefabAdapter = require("vracerMP/race/prefabAdapter")
 local Countdown = require("vracerMP/ui/countdown")
 local UiPresenter = require("vracerMP/ui/uiPresenter")
 local uiBridge = require("vracerMP/ui/uiBridge")
@@ -64,6 +65,8 @@ function ClientController.new()
   self.deltaDisplay = DeltaDisplay.new()
   self.presenter = UiPresenter.new(uiBridge.sendToUi)
   self.startAreaMarkers = StartAreaMarkers.new()
+  self.racePrefabs = RacePrefabs.new(prefabAdapter) -- B-11
+  self.racePrefabs:removeLeftovers()
   return self
 end
 
@@ -109,6 +112,7 @@ end
 
 function ClientController:unloadLevel()
   endSession(self)
+  self.racePrefabs:removeAll()
   self.startAreaMarkers:clear()
   self.tracks = {}
   self.results = nil
@@ -326,6 +330,13 @@ local function refreshStartArea(self, dtReal)
   self.trackAtStartArea = self.startAreaChoice:getChosenTrack()
 end
 
+-- Race-only prefabs follow the race we are in: registered or racing, not once we finished,
+-- retired or left, nor after the race ends (B-11).
+local function refreshRacePrefabs(self)
+  local myLobby = self.lobbyStore:findLobbyOfPlayer(clientNetwork.getMyPlayerId())
+  self.racePrefabs:showForTrack(myLobby and trackCatalog.findTrackById(self.tracks, myLobby.missionId))
+end
+
 local function updateSession(self, dtSim)
   if not self.session then return end
   local crossingMessage = self.session:update(dtSim)
@@ -336,6 +347,7 @@ function ClientController:update(dtReal, dtSim)
   listenToServerOnce(self)
   requestLobbiesUntilWelcomed(self, dtReal)
   refreshStartArea(self, dtReal)
+  refreshRacePrefabs(self)
   updateSession(self, dtSim)
   updateUi(self, dtReal)
 end

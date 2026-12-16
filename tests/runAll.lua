@@ -15,6 +15,7 @@ local testFiles = {
   "tests/client/trackInfoTest.lua",
   "tests/client/startAreaChoiceTest.lua",
   "tests/client/lobbyStoreTest.lua",
+  "tests/client/racePrefabsTest.lua",
   "tests/client/uiViewsTest.lua",
   "tests/client/countdownAndPresenterTest.lua",
   "tests/client/clientControllerTest.lua",
