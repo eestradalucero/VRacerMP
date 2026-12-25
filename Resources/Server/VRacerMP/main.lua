@@ -15,7 +15,8 @@ local log = require("vracerMP/util/serverLog").log
 local ServerClock = require("vracerMP/util/serverClock")
 local RaceRegistry = require("vracerMP/races/raceRegistry")
 local ResultsAnnouncer = require("vracerMP/results/resultsAnnouncer")
-local LapRecords = require("vracerMP/records/lapRecords")
+local PersonalBests = require("vracerMP/records/personalBests")
+local PersonalBestsFile = require("vracerMP/records/personalBestsFile")
 local TrackDirectory = require("vracerMP/tracks/trackDirectory")
 local RaceCoordinator = require("vracerMP/coordinator/raceCoordinator")
 local CommandEntryPoints = require("vracerMP/commands/commandEntryPoints")
@@ -30,13 +31,16 @@ local CANCEL_CHAT_MESSAGE = 1
 
 local registry = RaceRegistry.new(ServerClock.new())
 local trackDirectory = TrackDirectory.new()
+local personalBestsFile = PersonalBestsFile.new()
+local personalBests = PersonalBests.fromSaveData(personalBestsFile:readRanking()) -- B-18
 
 local coordinator = RaceCoordinator.new({
   registry = registry,
   network = serverNetwork,
   playerDirectory = playerDirectory,
   resultsAnnouncer = ResultsAnnouncer.new(serverNetwork),
-  lapRecords = LapRecords.new(),
+  personalBests = personalBests,
+  personalBestsFile = personalBestsFile,
   trackDirectory = trackDirectory,
   pluginEvents = pluginEvents,
 })

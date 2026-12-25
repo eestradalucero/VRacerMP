@@ -204,7 +204,8 @@ Resources/
       races/raceSettings.lua          -- class RaceSettings (pure)
       races/trackRef.lua              -- class TrackRef (pure)
       races/standings.lua             -- positions (pure functions); final order includes penalties
-      records/lapRecords.lua          -- class LapRecords: fastest laps since start, per track and model (B-8)
+      records/personalBests.lua       -- class PersonalBests: everyone's best lap per track; top 10 shown (pure, B-18)
+      records/personalBestsFile.lua   -- saves them in data/personalBests.json (edge: the only file that uses io)
       races/gapTracker.lua            -- class GapTracker (pure)
       network/serverNetwork.lua       -- send / broadcast / decode (edge: MP.*)
       network/playerDirectory.lua     -- player names and BeamMP ids (edge: MP.*)
@@ -230,10 +231,12 @@ Resources/
       tracks/startAreaVisibility.lua  -- which start areas show a marker: open for registration (pure, REG-13)
       tracks/startAreaMarkers.lua     -- the only file that touches BeamNG's missionMarker (column fallback)
       lobby/lobbyStore.lua            -- class LobbyStore: latest lobby of every race (pure)
-      lobby/lapRecordStore.lua        -- class LapRecordStore: each track's server lap record (pure, B-8)
+      lobby/topLapTimesStore.lua      -- class TopLapTimesStore: each track's top lap times (pure, B-17)
       race/raceSession.lua            -- class RaceSession: our car's race, HUD data
       race/raceEngineAdapter.lua      -- the only file that touches gameplay/race/race.lua
       race/markerAdapter.lua          -- the only file that touches race_marker / sideColumnMarker
+      race/racePrefabs.lua            -- class RacePrefabs: the race-only prefabs of the track we are in (pure, B-11)
+      race/prefabAdapter.lua          -- the only file that spawns and removes prefabs in BeamNG's scene (B-11)
       race/gridPlacement.lua          -- teleport to grid slot via BeamNG startPosition (freeze later)
       race/playerVehicle.lua          -- the player's vehicle: id, position, model
       ui/lobbyView.lua                -- lobby view model (pure)
@@ -241,11 +244,15 @@ Resources/
       ui/lapsView.lua                 -- laps-and-retire view model (pure, B-2)
       ui/deltaDisplay.lua             -- class: when each gap delta is shown (pure, B-2)
       ui/resultsView.lua              -- results view model (pure)
+      ui/resultsScreen.lua            -- class ResultsScreen: when the results show; the results key (pure, B-19)
+      ui/finishBanner.lua             -- class FinishBanner: "FINISHED 1st" / "DNF" for 4 s (pure, B-19)
+      ui/placeText.lua                -- 1st, 2nd, 3rd ... for the apps (pure)
       ui/sampleViews.lua              -- sample content for the layout editor (pure)
       ui/countdown.lua                -- class Countdown: 3-2-1-GO timing (pure)
       ui/uiPresenter.lua              -- class UiPresenter: send views on change (pure)
       ui/uiBridge.lua                 -- guihooks + layout editor state (edge)
-      ui/layoutInstaller.lua          -- adds our apps to a layout once (edge)
+      ui/layoutSelector.lua           -- asks for the VracerMP layout when BeamMP asks for its own (edge, B-20)
+      ui/oldLayoutCleanup.lua         -- takes our apps out of the layouts older versions changed (edge, B-20)
       ui/controlsSection.lua          -- adds the VRacerMP section to Options -> Controls (edge)
       shared/                         -- generated: copied from /shared by the build
     ui/modules/apps/VRacerMP-RaceInfo|Deltas|Laps|Lobby|Countdown|Results/  -- app.json + app.vue (UI-T3)
@@ -366,8 +373,8 @@ Full payloads: [protocol.md](protocol.md).
 | UI-T1 | MVP used imgui windows. **Replaced by UI-T3** (2026-11-08). | Superseded |
 | UI-T2 | Countdown: our own animated app (size + transparency), timed in Lua. | Agreed |
 | UI-T3 | **BeamNG-native Vue UI apps.** BeamNG 0.40 compiles `ui/modules/apps/<App>/app.vue` from mods at runtime, so we ship `.vue` files (no build step) using BeamNG's own components and colours (`BngSimpleDataDisplay`, `BngButton`, `--bng-*` CSS variables). | Agreed |
-| UI-T4 | **Six apps**, one job each: `vracermpRaceInfo` (place, times, record), `vracermpDeltas` (red / green gaps), `vracermpLaps` (laps and Retire, interactive), `vracermpLobby` (registration, interactive), `vracermpCountdown`, `vracermpResults` (interactive). Until B-2 the first three were one race panel (`vracermpRacePanel`), which the layout installer now removes from players' layouts. | Agreed |
-| UI-T5 | **On by default, then the player's.** The first time VRacerMP sees a UI layout (e.g. BeamMP's `beammp` layout), it adds its apps once with default positions through BeamNG's layout API (`ui_appLayouts.addApp`), like BeamMP's chat is there from the start. Players then move or remove them in the layout editor; they are never re-added to that layout (remembered in `/settings/vracerMP/installedLayouts.json`). | Agreed |
+| UI-T4 | **Seven apps**, one job each: `vracermpRaceInfo` (place, times, record), `vracermpDeltas` (red / green gaps), `vracermpLaps` (laps and Retire, interactive), `vracermpLobby` (registration, interactive), `vracermpCountdown`, `vracermpBanner` (finish banner, B-19), `vracermpResults` (interactive). Until B-2 the first three were one race panel (`vracermpRacePanel`), since removed. | Agreed |
+| UI-T5 | **Our own layout, "VracerMP"** (B-20; until then we added our apps to the player's layouts, and other servers showed them as "Unknown app"). `settings/ui_apps/originalLayouts/default/vracermp.uilayout.json` holds BeamMP's default apps plus ours, type `vracermp`. When BeamMP sets the game state's `appLayout` to `beammp` on join, `layoutSelector` sets it to `vracermp`; BeamMP's own request on the next server brings its layout back. BeamNG saves the player's changes in their copy and can reset it. Rules for that file: give every app of ours an `appVersion`, so BeamNG adds new apps to edited copies and respects removed ones; raising an app's `appVersion` resets its position for everyone; raising the layout's `version` resets the whole layout. If BeamMP changes its default layout, update ours by hand. | Agreed |
 | UI-T6 | Apps draw nothing when they have nothing to show, but show sample content while the layout editor is open so they can be found and moved. | Agreed |
 | UI-T7 | **Lua prepares, Vue displays.** Lua builds display-ready view models (times already formatted by `shared/timeFormat`), so formatting is not duplicated in JavaScript. Vue only renders and sends button clicks back. | Agreed |
 
@@ -388,10 +395,12 @@ flowchart LR
 | `VRacerMPDeltas` | deltas | `ahead` and `behind`, each `{ text, isShown }`; the app fades on `isShown` |
 | `VRacerMPLaps` | laps | `Laps: 2/3` and whether Retire is offered |
 | `VRacerMPCountdown` | countdown | text (`3`, `2`, `1`, `GO!`) and a counter that restarts the animation |
+| `VRacerMPBanner` | finish banner | `title` (`Finished` / `DNF`), `place` `{ number, suffix }` when finished, `isDnf`, and a counter that restarts the animation (B-19) |
 | `VRacerMPResults` | results | title and one row per racer |
 
 UI → Lua: `vracerMP_main.handleUiAction({ action = ... })` with `register`, `unregister`,
-`changeLaps {delta}`, `changeDnfTimeout {delta}`, `startRace`, `retire`, `closeResults`, `refresh`
+`changeLaps {delta}`, `changeDnfTimeout {delta}`, `startRace`, `retire`, `closeResults`,
+`resultsKeyDown` / `resultsKeyUp` (the bindable results key, B-19), `refresh`
 (an app asks for the current state when it appears).
 
 ### 6.2 Default positions
@@ -457,3 +466,8 @@ None open. A-1 to A-7 were all accepted on 2026-11-08:
 | 2026-11-23 | Zips renamed (B-14): `VRacerMP-client.zip` (players' mod, server `Resources/Client`) and `VRacerMP-server.zip` (upload for hosts), so they are not mixed up. The server zip still holds a `VRacerMP/` folder: `main.lua` expects `Resources/Server/VRacerMP`. An old `VRacerMP.zip` left in `Resources/Client` would make players load the mod twice. |
 | 2026-11-30 | Host upload rules (B-15): `main.lua` appends one literal `";Resources/Server/VRacerMP/?.lua"` to `package.path` (the host refuses any other form; our modules are still found, since no earlier path has a `vracerMP/` folder). `tools/checkHostRules.py` scans the server zip for the known rules, because only the host checks them, not the local server. |
 | 2026-12-01 | Vracer look (B-16): the apps follow the Vracer Identity Guidelines (navy HUD panels with a red top rule, red primary / green Go / outline buttons, green for records, fastest lap and GO). One shared `ui/modules/apps/VRacerMP-Theme/vracerTheme.scss` holds the tokens and mixins; each app's style starts with `@use "../VRacerMP-Theme/vracerTheme.scss" as *;`, and `tools/build.ps1` pastes the theme in place of that line (and leaves the theme folder out of the zip). A runtime import cannot work: BeamNG's in-game style compiler only imports .scss files it indexed when the UI started, BeamMP mounts the mod later, and a failed import drops the app's whole style (first in-game test, 2026-12-01). The build stops if an app would still import a stylesheet. Fonts are BeamNG's own: Kanit ExtraBold Italic (declared from `/ui/common`) for display, Noto Sans for text; nothing is downloaded or shipped. Buttons stay `BngButton` with `accent="custom_old"`, coloured through its `--bng-button-custom-*` variables. The Lua views now send pieces (place number and suffix, label / value rows, lap and total, record time and holder, fastest lap) so the apps can style each part. |
+| 2026-12-02 | Top 10 lap times (B-17): `TopLapTimes` replaces `LapRecords` (the per-model records were never shown and are dropped; B-10's divisions will be by horsepower). Each track keeps 10 entries, one per player matched by name, so a player pushed out is simply forgotten: their next lap must beat #10 anyway. The race outcome carries `rawLapTimeMs` (lap without its penalties) for it. One `topLapTimes` message carries a track's whole list (10 short rows), sent on every change; protocol version 2. The client marks our row by our BeamMP name (`MPConfig.getNickname`, when the BeamMP client has it). `build.bat` at the repository root runs the build and the host-rules check. |
+| 2026-12-16 | Race-only prefabs (B-11): `trackCatalog` finds the mission's `mainPrefab` / `forwardPrefab` (`.prefab.json` first, then `.prefab`) and `TrackInfo` keeps them as `prefabPaths` (its optional argument is now `missionExtras`). The controller asks `RacePrefabs` every frame to show the prefabs of the track of `LobbyStore:findLobbyOfPlayer`, so registering (UI or command), unregistering, retiring, finishing, a removed race and leaving the level all follow from lobby messages the server already sends; only a change of track spawns or removes anything. `prefabAdapter` spawns with BeamNG's `spawnPrefab` and the same arguments as the time-trial flowgraph node, sets `canSave = false`, refuses files whose text names `BeamNGVehicle`, and rebuilds collision after a change. Objects are named `vracerMP_racePrefab_<n>` so a Lua reload's leftovers are deleted on start. Navgraph is not rebuilt (our races do not use it). |
+| 2026-12-17 | Saved personal bests (B-18, temporary until a website): `PersonalBests` replaces `TopLapTimes` and keeps every player's best per track, keyed `beammp:<account id>` (prefixed so JSON readers keep keys as text) or `guest:<name>`; guests are left out of `toSaveData()`. The top 10 is sorted on demand (lap time, then a lap counter saved with the file, so ties keep the earlier lap ahead after a restart). `PersonalBestsFile` (edge) reads the file once at start and rewrites it, indented, on each new saved best; a file it cannot decode is never written over. Its methods are `readRanking`/`writeRanking`, not `load`/`save`: upload scanners match `load(`. The host's sandbox makes the plugin's top folder read-only, so `data/` ships in the zip with `README.json`; `checkHostRules.py` now allows `io.open` (the host notes it) but nothing else from `io`. Protocol unchanged. |
+| 2026-12-18 | Finish banner (B-19): its own app, `vracermpBanner`, wider than the countdown (BeamNG clips each app to its box) and centred on the same spot. `FinishBanner` keeps it up 4 s, the length of its CSS animation; `ResultsScreen` holds the results back until then. The results key uses the same input action as before (`vracerMP_closeResults`, so binds survive) with `onDown` / `onUp`. |
+| 2026-12-24 | Own UI layout (B-20): shipped as a BeamNG "original" layout instead of copied from the player's BeamMP layout, so BeamNG handles edits, resets and new apps. `layoutInstaller` is gone; `oldLayoutCleanup` uses its record (`/settings/vracerMP/installedLayouts.json`) once to undo its changes, then deletes it. |

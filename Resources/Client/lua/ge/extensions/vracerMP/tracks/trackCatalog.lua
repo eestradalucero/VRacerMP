@@ -9,6 +9,12 @@ local logTag = "vracerMP.tracks"
 local MISSIONS_ROOT = "/gameplay/missions/"
 local TIME_TRIAL_FOLDER = "/timeTrial/"
 local PREVIEW_FILE_NAMES = { "/preview.jpg", "/preview.png", "/preview.jpeg" } -- as BeamNG looks for them
+-- Race-only prefabs (B-11), as BeamNG's time trials load them. Our races always run forward,
+-- so the reverse prefab is never used.
+local PREFAB_FILE_NAMES = {
+  { "/mainPrefab.prefab.json", "/mainPrefab.prefab" },
+  { "/forwardPrefab.prefab.json", "/forwardPrefab.prefab" },
+}
 
 local function findTimeTrialInfoFiles()
   local infoFiles = {}
@@ -33,18 +39,28 @@ local function translate(text)
   return text
 end
 
-local function findPreviewPath(missionFolder)
-  for _, fileName in ipairs(PREVIEW_FILE_NAMES) do
+local function findFirstExistingFile(missionFolder, fileNames)
+  for _, fileName in ipairs(fileNames) do
     if FS:fileExists(missionFolder .. fileName) then return missionFolder .. fileName end
   end
   return nil
 end
 
-local function readMissionTexts(missionFolder, info)
+local function findPrefabPaths(missionFolder)
+  local paths = {}
+  for _, fileNames in ipairs(PREFAB_FILE_NAMES) do
+    local path = findFirstExistingFile(missionFolder, fileNames)
+    if path then table.insert(paths, path) end
+  end
+  return paths
+end
+
+local function readMissionExtras(missionFolder, info)
   return {
     title = translate(info.name),
     description = translate(info.description),
-    previewPath = findPreviewPath(missionFolder),
+    previewPath = findFirstExistingFile(missionFolder, PREVIEW_FILE_NAMES),
+    prefabPaths = findPrefabPaths(missionFolder),
   }
 end
 
@@ -54,7 +70,7 @@ local function loadTrack(infoPath, levelName)
   local missionFolder = infoPath:match("^(.*)/info%.json$")
   local raceData = jsonReadFile(missionFolder .. "/race.race.json")
   if not raceData then return nil end
-  local track = TrackInfo.fromMissionFiles(missionFolder, info, raceData, readMissionTexts(missionFolder, info))
+  local track = TrackInfo.fromMissionFiles(missionFolder, info, raceData, readMissionExtras(missionFolder, info))
   if not track:isRaceable() then
     log('W', logTag, "skipping " .. track.missionId .. ": branching, no pathnodes or no start position")
     return nil

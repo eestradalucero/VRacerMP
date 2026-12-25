@@ -28,7 +28,10 @@ ALLOWED_PACKAGE_PATH = re.compile(
 RULES = [
     (re.compile(r"\bdebug\b"), "uses the debug library"),
     (re.compile(r"\b_G\b"), "reaches globals through _G"),
-    (re.compile(r"\bio\s*[\.\[]"), "uses io (files or programs)"),
+    # io.open is allowed (the host notes it, 2026-12-17) while it stays in the plugin's own
+    # folder; saves must go in a code-free folder shipped in the zip, like data/ (B-18).
+    (re.compile(r"\bio\s*\.\s*(?!open\b)\w+"), "uses io beyond io.open (programs or other files)"),
+    (re.compile(r"\bio\s*\["), "uses io through an index"),
     (re.compile(r"\bos\s*\.\s*(?!date\b|time\b|clock\b)\w+"), "uses os beyond date/time/clock"),
     (re.compile(r"\bos\s*\["), "uses os through an index"),
     (re.compile(r"=\s*(os|io|debug|package)\s*(?:$|[,;)])"), "keeps a forbidden library in a variable"),

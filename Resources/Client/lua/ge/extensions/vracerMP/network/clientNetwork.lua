@@ -42,9 +42,18 @@ local function getMyPlayerId()
   return -1
 end
 
+-- This client's BeamMP name, or nil when not known (B-17: marks our row in the top lap times).
+local function getMyName()
+  if MPConfig and MPConfig.getNickname then
+    return MPConfig.getNickname()
+  end
+  return nil
+end
+
 M.isConnectedToBeamMP = isConnectedToBeamMP
 M.send = send
 M.listen = listen
 M.getMyPlayerId = getMyPlayerId
+M.getMyName = getMyName
 
 return M

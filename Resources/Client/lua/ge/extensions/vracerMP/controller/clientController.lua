@@ -7,23 +7,26 @@ local clientNetwork = require("vracerMP/network/clientNetwork")
 local trackCatalog = require("vracerMP/tracks/trackCatalog")
 local startAreaWatcher = require("vracerMP/tracks/startAreaWatcher")
 local StartAreaChoice = require("vracerMP/tracks/startAreaChoice")
-local StartAreaChoice = require("vracerMP/tracks/startAreaChoice")
 local startAreaVisibility = require("vracerMP/tracks/startAreaVisibility")
 local StartAreaMarkers = require("vracerMP/tracks/startAreaMarkers")
 local LobbyStore = require("vracerMP/lobby/lobbyStore")
-local LapRecordStore = require("vracerMP/lobby/lapRecordStore")
+local TopLapTimesStore = require("vracerMP/lobby/topLapTimesStore")
 local timeFormat = require("vracerMP/shared/timeFormat")
 local RaceSession = require("vracerMP/race/raceSession")
 local playerVehicle = require("vracerMP/race/playerVehicle")
+local RacePrefabs = require("vracerMP/race/racePrefabs")
+local prefabAdapter = require("vracerMP/race/prefabAdapter")
 local Countdown = require("vracerMP/ui/countdown")
 local UiPresenter = require("vracerMP/ui/uiPresenter")
 local uiBridge = require("vracerMP/ui/uiBridge")
-local layoutInstaller = require("vracerMP/ui/layoutInstaller")
+local layoutSelector = require("vracerMP/ui/layoutSelector")
+local oldLayoutCleanup = require("vracerMP/ui/oldLayoutCleanup")
 local lobbyView = require("vracerMP/ui/lobbyView")
 local raceInfoView = require("vracerMP/ui/raceInfoView")
 local lapsView = require("vracerMP/ui/lapsView")
 local DeltaDisplay = require("vracerMP/ui/deltaDisplay")
-local resultsView = require("vracerMP/ui/resultsView")
+local ResultsScreen = require("vracerMP/ui/resultsScreen")
+local FinishBanner = require("vracerMP/ui/finishBanner")
 local sampleViews = require("vracerMP/ui/sampleViews")
 local uiActions = require("vracerMP/controller/uiActions")
 
@@ -34,9 +37,7 @@ local logTag = "vracerMP"
 local toServer = protocol.toServer
 local toClient = protocol.toClient
 local START_AREA_CHECK_SECONDS = 0.25
-local LAYOUT_CHECK_SECONDS = 2
 local NOTICE_SECONDS = 5
-local RESULTS_AUTO_CLOSE_SECONDS = 30 -- B-6
 local LOBBY_REQUEST_RETRY_SECONDS = 2
 
 local function showNotice(text)
@@ -47,9 +48,9 @@ function ClientController.new()
   local self = setmetatable({}, ClientController)
   self.tracks = {}
   self.lobbyStore = LobbyStore.new()
-  self.lapRecordStore = LapRecordStore.new()
+  self.topLapTimesStore = TopLapTimesStore.new()
   self.session = nil
-  self.results = nil
+  self.resultsScreen = ResultsScreen.new()
   self.isListening = false
   self.levelLoaded = false
   self.isWelcomed = false -- the server answered our lobby request
@@ -59,11 +60,14 @@ function ClientController.new()
   self.panelTrack = nil
   self.panelLobby = nil
   self.secondsUntilStartAreaCheck = 0
-  self.secondsUntilLayoutCheck = 0
   self.countdown = Countdown.new()
+  self.finishBanner = FinishBanner.new() -- B-19
   self.deltaDisplay = DeltaDisplay.new()
   self.presenter = UiPresenter.new(uiBridge.sendToUi)
   self.startAreaMarkers = StartAreaMarkers.new()
+  self.racePrefabs = RacePrefabs.new(prefabAdapter) -- B-11
+  self.racePrefabs:removeLeftovers()
+  oldLayoutCleanup.removeOurAppsFromOldLayouts() -- B-20
   return self
 end
 
@@ -95,7 +99,7 @@ end
 function ClientController:loadLevel()
   self.tracks = trackCatalog.loadTracksForLevel(getCurrentLevelIdentifier())
   self.lobbyStore:clear()
-  self.lapRecordStore:clear()
+  self.topLapTimesStore:clear()
   self.levelLoaded = true
   self.isWelcomed = false
   self.secondsUntilLobbyRequest = 0
@@ -109,9 +113,11 @@ end
 
 function ClientController:unloadLevel()
   endSession(self)
+  self.racePrefabs:removeAll()
   self.startAreaMarkers:clear()
   self.tracks = {}
-  self.results = nil
+  self.resultsScreen:clear()
+  self.finishBanner:clear()
   self.levelLoaded = false
   self.isWelcomed = false
   self.trackAtStartArea = nil
@@ -139,7 +145,7 @@ end
 
 local function handleRaceRemoved(self, payload)
   self.lobbyStore:removeLobby(payload.raceId)
-  if isAboutMySession(self, payload) and not self.results then
+  if isAboutMySession(self, payload) and not self.resultsScreen:isOpen() then
     endSession(self)
   end
 end
@@ -152,7 +158,8 @@ local function handleRaceStarting(self, startInfo)
     return
   end
   endSession(self)
-  self.results = nil
+  self.resultsScreen:close()
+  self.finishBanner:clear()
   self.session = RaceSession.new(track, startInfo, vehicleId)
   if self.session:placeOnGrid() then
     -- The car we race with: players registered by a command had not told the server yet.
@@ -185,13 +192,13 @@ end
 local function handleRacerFinished(self, payload)
   if not isAboutMySession(self, payload) then return end
   self.session:applyFinish(payload)
+  self.finishBanner:showForFinish(payload)
 end
 
 local function handleRaceResults(self, results)
   if isRacingNow(self) and not isAboutMySession(self, results) then return end -- a race we left earlier
   endSession(self)
-  self.results = results
-  self.secondsUntilResultsClose = RESULTS_AUTO_CLOSE_SECONDS
+  self.resultsScreen:open(results) -- waits until the finish banner is gone (B-19)
 end
 
 local function handleNotice(self, payload)
@@ -209,8 +216,8 @@ local function handlePenalty(self, payload)
   showNotice(getPenaltyNotice(payload))
 end
 
-local function handleLapRecord(self, record)
-  self.lapRecordStore:saveRecord(record)
+local function handleTopLapTimes(self, topLapTimes)
+  self.topLapTimesStore:saveTopLapTimes(topLapTimes)
 end
 
 local messageHandlers = {
@@ -225,7 +232,7 @@ local messageHandlers = {
   [toClient.raceResults] = handleRaceResults,
   [toClient.notice] = handleNotice,
   [toClient.penalty] = handlePenalty,
-  [toClient.lapRecord] = handleLapRecord,
+  [toClient.topLapTimes] = handleTopLapTimes,
   [toClient.welcome] = handleWelcome,
 }
 
@@ -246,8 +253,17 @@ function ClientController:handleUiAction(action)
 end
 
 function ClientController:closeResults()
-  self.results = nil
-  self.secondsUntilResultsClose = nil
+  self.resultsScreen:close()
+end
+
+-- The bindable results key (B-19): closes the results when they are up; else, held down, shows
+-- the last race's results until it is released.
+function ClientController:pressResultsKey()
+  self.resultsScreen:pressKey()
+end
+
+function ClientController:releaseResultsKey()
+  self.resultsScreen:releaseKey()
 end
 
 -- The lobby's arrows at a shared start area (B-13): +1 next track, -1 previous.
@@ -278,37 +294,26 @@ end
 local function buildViews(self)
   if uiBridge.isLayoutEditorOpen() then return sampleViews.build() end
   local myPlayerId = clientNetwork.getMyPlayerId()
+  local me = { playerId = myPlayerId, name = clientNetwork.getMyName() }
   refreshPanelTrackAndLobby(self, myPlayerId)
   return {
-    lobby = lobbyView.build(self.panelTrack, self.panelLobby, myPlayerId,
-      self.panelTrack and self.lapRecordStore:findRecord(self.panelTrack.missionId), self.panelTrackChoice),
+    lobby = lobbyView.build(self.panelTrack, self.panelLobby, me,
+      self.panelTrack and self.topLapTimesStore:findEntries(self.panelTrack.missionId), self.panelTrackChoice),
     raceInfo = self.session and raceInfoView.build(self.session:getHudData(),
-      self.lapRecordStore:findRecord(self.session.track.missionId)) or raceInfoView.HIDDEN,
+      self.topLapTimesStore:findRecord(self.session.track.missionId)) or raceInfoView.HIDDEN,
     deltas = self.deltaDisplay:getView(self.session ~= nil),
     laps = self.session and lapsView.build(self.session:getHudData()) or lapsView.HIDDEN,
     countdown = self.countdown:getView(),
-    results = self.results and resultsView.build(self.results, myPlayerId, self.secondsUntilResultsClose)
-      or resultsView.HIDDEN,
+    banner = self.finishBanner:getView(),
+    results = self.resultsScreen:getView(myPlayerId, self.finishBanner:isShowing()),
   }
 end
 
-local function installAppsWhenDue(self, dtReal)
-  self.secondsUntilLayoutCheck = self.secondsUntilLayoutCheck - dtReal
-  if self.secondsUntilLayoutCheck > 0 then return end
-  self.secondsUntilLayoutCheck = LAYOUT_CHECK_SECONDS
-  layoutInstaller.installIntoCurrentLayout()
-end
-
-local function closeResultsWhenDue(self, dtReal)
-  if not self.secondsUntilResultsClose then return end
-  self.secondsUntilResultsClose = self.secondsUntilResultsClose - dtReal
-  if self.secondsUntilResultsClose <= 0 then self:closeResults() end
-end
-
 local function updateUi(self, dtReal)
-  installAppsWhenDue(self, dtReal)
-  closeResultsWhenDue(self, dtReal)
+  layoutSelector.replaceBeamMpLayout()
   self.countdown:update(dtReal)
+  self.finishBanner:update(dtReal)
+  self.resultsScreen:update(dtReal, self.finishBanner:isShowing())
   self.deltaDisplay:update(dtReal)
   self.presenter:present(buildViews(self), dtReal)
 end
@@ -325,6 +330,13 @@ local function refreshStartArea(self, dtReal)
   self.trackAtStartArea = self.startAreaChoice:getChosenTrack()
 end
 
+-- Race-only prefabs follow the race we are in: registered or racing, not once we finished,
+-- retired or left, nor after the race ends (B-11).
+local function refreshRacePrefabs(self)
+  local myLobby = self.lobbyStore:findLobbyOfPlayer(clientNetwork.getMyPlayerId())
+  self.racePrefabs:showForTrack(myLobby and trackCatalog.findTrackById(self.tracks, myLobby.missionId))
+end
+
 local function updateSession(self, dtSim)
   if not self.session then return end
   local crossingMessage = self.session:update(dtSim)
@@ -335,6 +347,7 @@ function ClientController:update(dtReal, dtSim)
   listenToServerOnce(self)
   requestLobbiesUntilWelcomed(self, dtReal)
   refreshStartArea(self, dtReal)
+  refreshRacePrefabs(self)
   updateSession(self, dtSim)
   updateUi(self, dtReal)
 end

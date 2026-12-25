@@ -13,6 +13,7 @@ payloads are built in `Resources/Server/VRacerMP/vracerMP/coordinator/messageBui
 - Every race message carries `raceId` (NFR-3). The server ignores messages whose
   `raceId` is not the sender's current race.
 - Times are integer milliseconds of race time; 0 = GO.
+- `welcome.protocolVersion` is 2 since B-17 (`topLapTimes` replaced `lapRecord`).
 - Player IDs are BeamMP player IDs. Fake racers (testing) have negative IDs and never
   receive messages.
 
@@ -46,7 +47,7 @@ sequenceDiagram
 
 | Event | Payload | Notes |
 |-------|---------|-------|
-| `vracerMP_requestLobbies` | `{ tracks: [{ missionId, level, name, closed, pathnodeCount, defaultLaps }] }` | Sent when the level is loaded, and again every 2 s until the server answers with `welcome` (a message sent while still joining can be lost). `tracks` are the map's race tracks, kept in memory so races can be created by command (B-4; at most 500 are read). Server answers with one `lobbyUpdated` per race and one `lapRecord` per track that has a record. |
+| `vracerMP_requestLobbies` | `{ tracks: [{ missionId, level, name, closed, pathnodeCount, defaultLaps }] }` | Sent when the level is loaded, and again every 2 s until the server answers with `welcome` (a message sent while still joining can be lost). `tracks` are the map's race tracks, kept in memory so races can be created by command (B-4; at most 500 are read). Server answers with one `lobbyUpdated` per race and one `topLapTimes` per track that has laps. |
 | `vracerMP_register` | `{ track: { missionId, level, name, closed, pathnodeCount, defaultLaps }, vehicle: { model } }` | Creates the track's race if none is open; first registrant is owner. `pathnodeCount` = crossings per lap. |
 | `vracerMP_unregister` | `{ raceId }` | Before the start: leave. After (from the grid on): DNF `retired`; also sent by the laps app's Retire button. |
 | `vracerMP_configure` | `{ raceId, laps?, dnfTimeoutSeconds? }` | Owner only, before the start. Laps 1–99 (always 1 on point-to-point tracks); timeout 0 (no limit) or 10–3600 s. |
@@ -70,7 +71,7 @@ sequenceDiagram
 | `vracerMP_raceResults` | racers | The full results object, same shape as the results JSON ([requirements §6](requirements.md#6-results-schema)). |
 | `vracerMP_notice` | one player | `{ message }` — why a request was refused (not owner, already registered, ...). |
 | `vracerMP_penalty` | one racer | `{ raceId, reason, penaltyMs, totalPenaltyMs }` — the racer got a time penalty; the race info app shows the total. No penalty type sends it yet (planned: speed zones, vehicle repairs). |
-| `vracerMP_lapRecord` | everyone / joining player | `{ missionId, trackName, lapTimeMs, name, model }` — a track's server lap record (B-8): broadcast when broken, and sent to a player who loads the level. A new record is also announced in chat. |
+| `vracerMP_topLapTimes` | everyone / joining player | `{ missionId, trackName, entries: [{ name, model, lapTimeMs }] }` — a track's 10 best lap times, fastest first, one per player, laps as driven (B-17; protocol v2, replaces v1's `lapRecord`). Broadcast whenever a lap enters the list, and sent to a player who loads the level. A new #1 is also announced in chat. |
 
 `state` values: `registering`, `gridding`, `countdown`, `running`, `finished`, `aborted`
 (`shared/raceStates.lua`).

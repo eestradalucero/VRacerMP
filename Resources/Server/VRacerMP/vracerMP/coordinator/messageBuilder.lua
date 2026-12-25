@@ -102,13 +102,16 @@ local function buildPenalty(race, racer, penalty)
   }
 end
 
-local function buildLapRecord(record)
+-- track: PersonalBests:getTrack(). Entries fastest first: { name, model, lapTimeMs }.
+local function buildTopLapTimes(track)
+  local entries = {}
+  for index, entry in ipairs(track.entries) do
+    entries[index] = { name = entry.name, model = entry.model, lapTimeMs = entry.lapTimeMs }
+  end
   return {
-    missionId = record.missionId,
-    trackName = record.trackName,
-    lapTimeMs = record.lapTimeMs,
-    name = record.name,
-    model = record.model,
+    missionId = track.missionId,
+    trackName = track.trackName,
+    entries = jsonEncoder.markAsArray(entries),
   }
 end
 
@@ -123,6 +126,6 @@ M.buildRacerFinished = buildRacerFinished
 M.buildRaceResults = buildRaceResults
 M.buildNotice = buildNotice
 M.buildPenalty = buildPenalty
-M.buildLapRecord = buildLapRecord
+M.buildTopLapTimes = buildTopLapTimes
 
 return M

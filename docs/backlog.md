@@ -24,13 +24,17 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-4 | Commands (console, chat, plugins) + `docs/commands.md` | Done (tested 2026-11-16) |
 | B-2 | Race information UI changes | Done (tested 2026-11-16) |
 | B-9 | English and Spanish translations (BabelEdit) | Later (last, maybe a future session) |
-| B-10 | Rankings: best time per player, per car and overall | Later (to discuss) |
-| B-11 | Race-only prefabs, loaded on racing clients and removed at the end | Waiting (user learns the single-player setup first) |
+| B-10 | Ranking divisions by horsepower, plus overall | Waiting (user researches off-road horsepower classes) |
+| B-11 | Race-only prefabs, loaded on racing clients and removed at the end | Done (tested 2026-12-16) |
 | B-12 | VracerControl requests: plugin queries + `tracksUpdated` (v2), `remove --all`, `finish` | Done (tested 2026-11-23) |
 | B-13 | Track picker at start areas shared by several tracks | Done (tested 2026-11-23) |
 | B-14 | Rename the zips: `VRacerMP-client.zip` and `VRacerMP-server.zip` | Done (tested 2026-11-23) |
 | B-15 | Hotfix: host refused v0.1.1 (`package.path`); host-rules check | Done (accepted by the host and tested there, 2026-11-30) |
 | B-16 | Vracer look for the apps (identity guidelines); bigger lap count | Done (tested 2026-12-02) |
+| B-17 | Top 10 lap times per track (all cars), shown in the lobby; `build.bat` | Done (tested 2026-12-14, also on the hosted server) |
+| B-18 | Keep the top lap times across server restarts, within the host's upload rules | Temporary file ranking done (tested 2026-12-25); website later |
+| B-19 | Finish banner ("FINISHED 1st" / "DNF"); results key: close, or hold to show | Done (tested 2026-12-25) |
+| B-20 | Own UI layout "VracerMP", selected on our server; our apps leave the player's other layouts | Done (tested 2026-12-25) |
 
 ---
 
@@ -155,18 +159,63 @@ Kept as the base for future penalties (speed zones, vehicle repairs, …):
 - Only player-facing UI is translated. Commands, code and logs stay in English. Server notices
   are sent as a key + values so each player sees their own language.
 
-### B-10 Rankings (idea, to discuss before building)
-- Per track: the best times and who set them, so players can see where they stand.
-- **One entry per player:** their best time only.
-- Two views: **per car** (vehicle model) and **overall** (all cars mixed).
-- Shown at registration (the lobby panel looks like the right place).
-- Builds on B-8: lap times are already stored per track and per vehicle model.
-- Open questions:
-  - Best **lap** or best **race** time, or both?
-  - How long it lasts: in memory since the server started (like B-8), or kept across restarts?
-    Keeping it would need storage, and we agreed not to write files on the server.
-  - How many entries to show in the lobby (top 10? your own place?).
-  - Do penalty laps count (B-8: yes)?
+### B-10 Ranking divisions (waiting)
+- Divisions by **horsepower**, plus the overall ranking (B-17 is the overall top 10).
+- Waiting: the user researches off-road horsepower categories to set the division limits.
+- Earlier ideas: one entry per player; shown at registration. Open: best lap or best race time,
+  and whether rankings outlive a server restart (we agreed not to write files on the server).
+
+### B-20 Own UI layout (agreed 2026-12-24)
+- Problem: our apps were added to the layouts on screen (BeamMP's, freeroam, radial ...), so
+  other servers showed "Unknown app" boxes.
+- A "VracerMP" layout with BeamMP's **default** apps plus ours, shipped in the client mod and
+  selected on joining our server. A layout the player picks there by hand is left alone.
+- On the next join, our apps are taken out of every layout older versions added them to,
+  copies made by players included.
+- VracerControl's turn bar has the same problem; it is fixed in that project.
+
+### B-19 Finish banner and results key (agreed 2026-12-18, from a preview)
+- When our race ends, a banner pops in where the countdown shows: "FINISHED" and the place
+  (2nd, 3rd ... with a small "st / nd / rd / th"), the place in Green Flag for every place; a
+  white "DNF" for any DNF (retired, timeout, disconnected, stopped). Its own app,
+  `vracermpBanner` (1000 x 260, centred like the countdown), part of the VracerMP layout (B-20).
+- Animation, tuned in `experiments/previews/finishBanner.html`: 0.2 s opacity 0 to 1
+  (exponential, strength 5.5) with scale 0.22 to 1.15 at 85% then 1.0; stays 3 s; fades out
+  over 0.8 s (4 s in all).
+- The results wait until the banner is gone; their 30 s start then.
+- The "Close VRacerMP results" control becomes "VRacerMP results: close, or hold to show"
+  (same action, so existing binds keep working): with the results up, pressing it closes them
+  and its release does nothing; with them closed, holding it shows the last race's results
+  (no "Closes in") until it is released. Before any race has ended it does nothing.
+
+### B-17 Top 10 lap times per track (agreed 2026-12-02, from a preview)
+- Replaces B-8's single server record: each track keeps its 10 best lap times, all cars mixed.
+- **One entry per player** (their best lap); equal times keep the earlier lap ahead.
+- Penalty laps count **as driven**: the penalty goes to the race total, not to the lap here.
+- In memory only: a restart clears it (B-18 is about keeping it).
+- Lobby order (layout A, changed): track, picture, description, status ("No race yet…"),
+  race settings and racers, buttons (Register…), then the top 10 (place, name, car, time; the
+  record in green, your own row marked). The panel scrolls when it does not fit.
+- The race info "Server record" row and the chat line for a new record stay: they use #1.
+- `build.bat` at the repository root builds both zips and runs the host-rules check.
+
+### B-18 Keep the top lap times across restarts (temporary ranking agreed 2026-12-17)
+- Temporary, until a permanent solution (a rankings website) is found. One file:
+  `Resources/Server/VRacerMP/data/personalBests.json`.
+- It keeps **every player's personal best** on every track (all cars mixed); the lobby still
+  shows only the top 10.
+- Players are matched by their **BeamMP account id**, so a rename keeps their best (the file
+  shows their latest name). **Guests are not saved**: they rank until the server restarts.
+- A new personal best is saved at once, with the date (UTC). Equal times keep the earlier
+  lap ahead, also after a restart.
+- Host (AssettoHosting) rules, from its review notes: a running plugin's top folder and .lua
+  files are read-only; saves go in a code-free folder shipped in the zip with a file in it
+  (`data/README.json`). **Uploading a new plugin version replaces that folder, so an update
+  starts the ranking again**: accepted by the user for now. Workaround if the host panel lets
+  you download files: download `personalBests.json` before an update and put it in the zip.
+- The local test server keeps its file across `build.ps1 -ServerPath` installs.
+- A file that cannot be read is left untouched (the ranking starts empty and is not saved
+  until the file is fixed or removed).
 
 ### B-16 Vracer look (agreed 2026-12-01, from two previews)
 - The six apps follow the Vracer Identity Guidelines (`Vracer Identity Guidelines/Brand
@@ -231,12 +280,19 @@ plus a web app for the venue; it only uses the documented plugin interface.
   Owner only in chat.
 - Later (not requested yet): a `vracerMP_standingsUpdated` plugin event for a live leaderboard.
 
-### B-11 Race-only prefabs (waiting)
-- Like RaceMP: a track can have prefabs (cones, barriers, props…) used only for that race.
-- They are loaded on the clients that are racing it, and removed when the race ends for them
-  (finish, retire, DNF, cancel, disconnect).
-- Waiting: the user first learns how to set them up for a track in single player, then asks
-  for them to be added to multiplayer.
+### B-11 Race-only prefabs (agreed 2026-12-16)
+- A track can have prefabs (cones, barriers, props…) used only for its races: the mission's
+  `mainPrefab.prefab.json` and `forwardPrefab.prefab.json` (or the older `.prefab`), as
+  BeamNG's own time trials load them. Our races always run forward, so `reversePrefab` is
+  never used.
+- Only players in the race see them: they appear on a player's client when they register
+  (from the lobby or by a command), and go away when they unregister, retire, finish or
+  become DNF, or when the race ends or is cancelled. Leaving the level removes them too.
+- Prefabs with vehicles are refused (a warning in the log): BeamMP would sync those vehicles
+  as the player's cars.
+- The player's copy of the map is never changed: the prefab lives in the running game only,
+  is marked not to be saved even from the World Editor, and leftovers from a Lua reload are
+  deleted by name. Collision is rebuilt after spawning and removing (a short stutter).
 
 ---
 
@@ -247,7 +303,6 @@ plus a web app for the venue; it only uses the documented plugin interface.
   (`vehicleRepair`), …
 - Multiple races on the same track at the same time.
 - Branching tracks.
-- Server lap record split per vehicle (B-8 stores it already; likely part of B-10 Rankings).
 - Grid freeze (START-3), jump-start penalty (START-7), continuous positions (UI-3), finish
   line marker (VIS-4), optional results file (LOG-3), BeamMP-only track config (TRK-8),
   reset/recover policy as a race setting (TIME-6).
@@ -275,3 +330,8 @@ plus a web app for the venue; it only uses the documented plugin interface.
 | 2026-11-23 | B-14 zips renamed: `VRacerMP-client.zip` and `VRacerMP-server.zip`. |
 | 2026-11-30 | B-15 hotfix: `package.path` in the form the host accepts; `tools/checkHostRules.py` before uploads. |
 | 2026-12-02 | B-16 Vracer look for the six apps (identity guidelines, BeamNG fonts); bigger lap count with "Final lap". |
+| 2026-12-14 | B-17 top 10 lap times per track in the lobby (one per player, laps as driven); `build.bat`. |
+| 2026-12-16 | B-11 race-only prefabs: a mission's `mainPrefab` / `forwardPrefab` shown only to its registered racers, removed when they leave the race; prefabs with vehicles refused. |
+| 2026-12-25 | B-18 personal bests saved on the server across restarts (accounts only; temporary until the website). |
+| 2026-12-25 | B-19 finish banner ("FINISHED 1st" / "DNF"); results key closes the results, or shows them while held. |
+| 2026-12-25 | B-20 own UI layout "VracerMP", selected on our server; our apps removed from the player's other layouts. |

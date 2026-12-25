@@ -17,9 +17,9 @@ See [docs/requirements.md](docs/requirements.md) for what is planned.
   green gap to the car behind.
 - DNF when the timeout after the winner runs out, on disconnect, or when leaving the race.
 - Results panel in game, and the results as JSON in the server chat (no files on the server).
-- BeamNG-native UI apps (race info, deltas, laps and retire, lobby, countdown, results). They appear automatically the
-  first time, like BeamMP's chat; move or remove them in BeamNG's UI layout editor, where they
-  show sample content so they are easy to find.
+- BeamNG-native UI apps (race info, deltas, laps and retire, lobby, countdown, results). They come in
+  their own UI layout, "VracerMP" (BeamMP's default apps plus ours), used only on servers with
+  VRacerMP. Move or remove them in BeamNG's UI layout editor, where they show sample content.
 
 ## Install on a server
 1. Build (see below) or download a release.
@@ -39,9 +39,12 @@ to the server console. The plugin writes no files.
    **Start race**.
 3. Wait for the countdown, race, and see the results at the end. They close after 30 s, with
    their Close button, or with a control you can bind in Options → Controls → VRacerMP
-   ("Close VRacerMP results", handy on a wheel button).
-4. Each track keeps a server lap record since the server started, shown in the lobby panel and
-   announced in chat when broken.
+   ("VRacerMP results: close, or hold to show", handy on a wheel button). Hold that control
+   later to see the last results again.
+4. Each track keeps every player's best lap and shows the top 10 in the lobby panel; a new
+   track record is announced in chat. Bests of players with a BeamMP account are saved in
+   `Resources/Server/VRacerMP/data/personalBests.json` and survive restarts (guests' are not).
+   Uploading a new plugin version to a host may replace that folder, which resets the ranking.
 5. To drop out, press **Retire** (top right, next to the laps) and confirm. You are DNF and stay in the
    results, and you can register for another race straight away. If every racer drops out, the
    race ends (before GO it is simply cancelled) and the track is free again.
@@ -78,8 +81,9 @@ so remove or update them after changing a track; every racer must use the same r
 ## Development
 - **Docs:** [requirements](docs/requirements.md), [architecture](docs/architecture.md),
   [protocol](docs/protocol.md), [backlog](docs/backlog.md) (what's pending and done).
-- **Build:** `powershell -ExecutionPolicy Bypass -File tools/build.ps1` writes
-  `export/Resources`. Add `-ServerPath "<your BeamMP server folder>"` to install it there.
+- **Build:** double-click `build.bat` (or run `build.bat "<your BeamMP server folder>"` to also
+  install on that server). It runs `tools/build.ps1`, which writes `export/Resources`
+  (`VRacerMP-server.zip` and `VRacerMP-client.zip`), then the host-rules check below.
 - **Tests:** `python -m pip install --user lupa`, then `python tools/runTests.py`
   (runs on Lua 5.3 like the server and LuaJIT like the game).
 - **Server smoke test:** after building, `python tools/smokeTestServer.py`.

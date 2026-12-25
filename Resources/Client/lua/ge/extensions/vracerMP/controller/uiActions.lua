@@ -65,6 +65,15 @@ local function closeResults(controller)
   controller:closeResults()
 end
 
+-- The bindable results key (B-19), from core/input/actions/vracerMP.json.
+local function resultsKeyDown(controller)
+  controller:pressResultsKey()
+end
+
+local function resultsKeyUp(controller)
+  controller:releaseResultsKey()
+end
+
 -- An app appeared and wants the current state.
 local function refresh(controller)
   controller:resendUi()
@@ -79,6 +88,8 @@ local handlers = {
   changeDnfTimeout = changeDnfTimeout,
   chooseTrack = chooseTrack,
   closeResults = closeResults,
+  resultsKeyDown = resultsKeyDown,
+  resultsKeyUp = resultsKeyUp,
   refresh = refresh,
 }
 

@@ -50,6 +50,13 @@ t.test("the mission's title, description and preview win over the race file (B-1
   t.assertEquals(untitled.name, "Circuito Bronco Short Course", "no mission title: the race name")
   t.assertNil(untitled.description)
   t.assertNil(untitled.previewPath)
+  t.assertEquals(#untitled.prefabPaths, 0, "no prefabs")
+end)
+
+t.test("keeps the mission's race-only prefab files (B-11)", function()
+  local track = TrackInfo.fromMissionFiles(FOLDER, info, newRaceData(true), {
+    prefabPaths = { FOLDER .. "mainPrefab.prefab.json" } })
+  t.assertEquals(track.prefabPaths[1], FOLDER .. "mainPrefab.prefab.json")
 end)
 
 t.test("closed tracks count every visible pathnode as a crossing", function()

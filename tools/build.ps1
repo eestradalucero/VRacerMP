@@ -5,7 +5,7 @@
 .DESCRIPTION
   - Server: copies Resources/Server/VRacerMP, plus /shared into vracerMP/shared, and zips it as
     export/Resources/Server/VRacerMP-server.zip (VRacerMP/ inside) for hosts that take plugin uploads.
-  - Client: zips Resources/Client (lua, scripts, ui, LICENSE, and gameplay if present), plus /shared into
+  - Client: zips Resources/Client (lua, scripts, ui, settings, LICENSE, and gameplay if present), plus /shared into
     lua/ge/extensions/vracerMP/shared, as export/Resources/Client/VRacerMP-client.zip.
   The zips are named -server and -client (B-14) so the two are not mixed up when uploading.
   The zip is written with forward-slash paths (Compress-Archive on PowerShell 5.1 writes
@@ -33,7 +33,7 @@ $sharedFolder = Join-Path $repoRoot "shared"
 $exportResources = Join-Path $repoRoot "export\Resources"
 $serverSource = Join-Path $repoRoot "Resources\Server\VRacerMP"
 $clientSource = Join-Path $repoRoot "Resources\Client"
-$clientItems = @("lua", "scripts", "ui", "gameplay", "LICENSE")
+$clientItems = @("lua", "scripts", "ui", "settings", "gameplay", "LICENSE")
 $serverZipName = "VRacerMP-server.zip"
 $clientZipName = "VRacerMP-client.zip"
 
@@ -120,6 +120,22 @@ function Build-Client {
   Write-Host "Client mod    -> $zipPath"
 }
 
+# The local test server keeps its saved ranking across installs (B-18). Hosts do not: an
+# uploaded update replaces the plugin folder, data/ included.
+$rankingFile = "data\personalBests.json"
+
+function Read-SavedRanking([string]$pluginFolder) {
+  $path = Join-Path $pluginFolder $rankingFile
+  if (Test-Path $path) { return [System.IO.File]::ReadAllBytes($path) }
+  return $null
+}
+
+function Restore-SavedRanking([string]$pluginFolder, $savedRanking) {
+  if ($null -eq $savedRanking) { return }
+  [System.IO.File]::WriteAllBytes((Join-Path $pluginFolder $rankingFile), $savedRanking)
+  Write-Host "Kept the local server's saved ranking ($rankingFile)"
+}
+
 # Only the local install gets the testing commands (serverOptions.lua).
 function Enable-TestingCommands([string]$optionsPath) {
   $options = [System.IO.File]::ReadAllText($optionsPath)
@@ -134,8 +150,10 @@ function Install-OnServer([string]$serverFolder) {
   if (-not (Test-Path $serverResources)) { throw "No Resources folder in $serverFolder" }
 
   $installedPlugin = Join-Path $serverResources "Server\VRacerMP"
+  $savedRanking = Read-SavedRanking $installedPlugin
   Reset-Folder $installedPlugin
   Copy-Item (Join-Path $exportResources "Server\VRacerMP\*") $installedPlugin -Recurse
+  Restore-SavedRanking $installedPlugin $savedRanking
   Enable-TestingCommands (Join-Path $installedPlugin "vracerMP\serverOptions.lua")
 
   Copy-Item (Join-Path $exportResources "Client\$clientZipName") (Join-Path $serverResources "Client") -Force

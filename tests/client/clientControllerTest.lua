@@ -4,9 +4,7 @@
 local t = require("tests/testRunner")
 
 local MY_ID = 4
-local LAYOUT_FILE = "/settings/ui_apps/layouts/default/beammp.uilayout.json"
-local stubs = { uiEvents = {}, serverMessages = {}, serverHandlers = {}, addedApps = {}, removedAppIndexes = {},
-  editing = false, files = {}, layoutApps = {} }
+local stubs = { uiEvents = {}, serverMessages = {}, serverHandlers = {}, editing = false, files = {} }
 
 local RACE_DATA = {
   name = "Circuito", classification = { closed = true }, defaultLaps = 2, startNode = 1,
@@ -15,11 +13,12 @@ local RACE_DATA = {
 }
 local INFO = { missionType = "timeTrial", startTrigger = { level = "testlevel", pos = { 0, 0, 0 }, radius = 10 } }
 local MISSION = "/gameplay/missions/testlevel/timeTrial/001-Test"
+local MAIN_PREFAB = MISSION .. "/mainPrefab.prefab.json"
 
 local function installGlobals()
   FS = {
     findFiles = function() return { MISSION .. "/info.json" } end,
-    fileExists = function(_, path) return path == MISSION .. "/preview.jpg" end,
+    fileExists = function(_, path) return path == MISSION .. "/preview.jpg" or path == MAIN_PREFAB end,
   }
   jsonReadFile = function(path)
     if path == MISSION .. "/info.json" then return INFO end
@@ -42,14 +41,11 @@ local function installGlobals()
       getJBeamFilename = function() return "etk800" end, partConfig = "vehicles/etk800/856_m.pc" } end,
     getPlayerVehicleID = function() return 101 end,
   }
+  core_gamestate = { state = { state = "multiplayer", appLayout = "beammp", menuItems = "multiplayer" } }
+  core_gamestate.setGameState = function(_, appLayout) core_gamestate.state.appLayout = appLayout end
   extensions = {
     load = function() end,
     ui_appLayouts = {
-      getCurrentLayout = function() return { filename = LAYOUT_FILE, apps = stubs.layoutApps } end,
-      getAvailableLayouts = function() return { { filename = LAYOUT_FILE, apps = stubs.layoutApps } } end,
-      addApp = function(filename, appName) table.insert(stubs.addedApps, appName) return true end,
-      removeApp = function(filename, index) table.insert(stubs.removedAppIndexes, index) return true end,
-      setCurrentLayout = function() end,
       isEditing = function() return stubs.editing end,
     },
   }
@@ -83,10 +79,20 @@ function FakeMarkers.new() return setmetatable({ shownTracks = {} }, FakeMarkers
 function FakeMarkers:render(tracks) self.shownTracks = tracks end
 function FakeMarkers:clear() self.shownTracks = {} end
 
+-- Fake prefab adapter (B-11): the scene is a table of spawned prefab names -> files.
+local fakePrefabScene = {}
+local FakePrefabAdapter = {
+  containsVehicle = function() return false end,
+  spawn = function(name, path) fakePrefabScene[name] = path return true end,
+  remove = function(name) local existed = fakePrefabScene[name] ~= nil fakePrefabScene[name] = nil return existed end,
+  reloadCollision = function() end,
+}
+
 local function loadController()
   installGlobals()
   package.loaded["vracerMP/race/raceSession"] = FakeSession
   package.loaded["vracerMP/tracks/startAreaMarkers"] = FakeMarkers
+  package.loaded["vracerMP/race/prefabAdapter"] = FakePrefabAdapter
   package.loaded["vracerMP/controller/clientController"] = nil
   return require("vracerMP/controller/clientController")
 end
@@ -117,12 +123,9 @@ local function runFrames(count, dt)
   for _ = 1, count do controller:update(dt or 0.1, dt or 0.1) end
 end
 
-t.test("installs our six apps into the current layout once", function()
+t.test("joining our server switches from BeamMP's layout to ours (B-20)", function()
   runFrames(1)
-  t.assertEquals(#stubs.addedApps, 6)
-  t.assertEquals(stubs.addedApps[1], "vracermpRaceInfo")
-  runFrames(30) -- the layout is checked again every 2 s
-  t.assertEquals(#stubs.addedApps, 6, "never added twice")
+  t.assertEquals(core_gamestate.state.appLayout, "vracermp")
 end)
 
 t.test("asks for the races with the map's tracks until the server welcomes us", function()
@@ -143,11 +146,11 @@ t.test("the start area is marked while registration is possible", function()
   t.assertEquals(controller.startAreaMarkers.shownTracks[1].missionId, "testlevel/timeTrial/001-Test")
 end)
 
-t.test("the lobby shows the track's server lap record", function()
-  serverSends("vracerMP_lapRecord", { missionId = "testlevel/timeTrial/001-Test", trackName = "Circuito",
-    lapTimeMs = 84120, name = "Ana", model = "etk800" })
+t.test("the lobby shows the track's top lap times", function()
+  serverSends("vracerMP_topLapTimes", { missionId = "testlevel/timeTrial/001-Test", trackName = "Circuito",
+    entries = { { lapTimeMs = 84120, name = "Ana", model = "etk800" } } })
   runFrames(1)
-  t.assertEquals(lastUiView("VRacerMPLobby").serverRecord.time, "01'24\".120")
+  t.assertEquals(lastUiView("VRacerMPLobby").topLapTimes[1].time, "01'24\".120")
 end)
 
 t.test("in a start area the lobby app offers registration", function()
@@ -174,6 +177,10 @@ t.test("owner sees settings; laps button sends a configure", function()
   t.assertTrue(lastUiView("VRacerMPLobby").canEditSettings)
   controller:handleUiAction({ action = "changeLaps", delta = 1 })
   t.assertEquals(lastServerMessage("vracerMP_configure").laps, 3)
+end)
+
+t.test("registering shows the track's race prefabs, on this client only (B-11)", function()
+  t.assertEquals(fakePrefabScene.vracerMP_racePrefab_1, MAIN_PREFAB)
 end)
 
 t.test("DNF time steps down to 0 (no limit) but not below", function()
@@ -235,10 +242,32 @@ t.test("retire button sends unregister for our race", function()
   t.assertEquals(lastServerMessage("vracerMP_unregister").raceId, "r-1")
 end)
 
+t.test("retiring removes the race prefabs", function()
+  serverSends("vracerMP_lobbyUpdated", { raceId = "r-1", missionId = "testlevel/timeTrial/001-Test", state = "running",
+    ownerId = MY_ID, laps = 2, racers = { { id = MY_ID, name = "Me", status = "dnf" } } })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1)
+end)
+
 t.test("results of a race we left do not end our new race", function()
   serverSends("vracerMP_raceResults", { raceId = "r-old", laps = 1, raceTrack = { name = "Old" }, racers = {} })
   runFrames(1)
   t.assertEquals(lastUiView("VRacerMPRaceInfo").visible, true, "still racing r-1")
+end)
+
+t.test("our finish shows the banner, and the results wait until it is gone (B-19)", function()
+  serverSends("vracerMP_racerFinished", { raceId = "r-1", status = "finished", position = 2, racerCount = 3 })
+  runFrames(1)
+  local banner = lastUiView("VRacerMPBanner")
+  t.assertEquals(banner.title, "Finished")
+  t.assertEquals(banner.place.number .. banner.place.suffix, "2nd")
+  serverSends("vracerMP_raceResults", { raceId = "r-1", laps = 2, raceTrack = { name = "Circuito" }, racers = {} })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false, "held back by the banner")
+  runFrames(39) -- 4 s after the finish
+  t.assertEquals(lastUiView("VRacerMPBanner").visible, false)
+  t.assertEquals(lastUiView("VRacerMPResults").closeText, "Closes in 30 s", "its 30 s start now")
+  controller:handleUiAction({ action = "closeResults" })
 end)
 
 t.test("results show at the end and close on the button", function()
@@ -265,6 +294,48 @@ t.test("results close by themselves after 30 seconds", function()
   t.assertEquals(lastUiView("VRacerMPResults").visible, false)
 end)
 
+t.test("holding the results key shows the last results until it is released (B-19)", function()
+  controller:handleUiAction({ action = "resultsKeyDown" })
+  runFrames(1)
+  local results = lastUiView("VRacerMPResults")
+  t.assertTrue(results.visible)
+  t.assertNil(results.closeText, "a peek does not close by itself")
+  runFrames(400)
+  t.assertTrue(lastUiView("VRacerMPResults").visible, "still held")
+  controller:handleUiAction({ action = "resultsKeyUp" })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+end)
+
+t.test("the results key closes results that are up; its release does not open them", function()
+  serverSends("vracerMP_raceResults", { raceId = "r-2", laps = 1, raceTrack = { name = "Circuito" }, racers = {} })
+  runFrames(1)
+  t.assertTrue(lastUiView("VRacerMPResults").visible)
+  controller:handleUiAction({ action = "resultsKeyDown" })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+  controller:handleUiAction({ action = "resultsKeyUp" })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+end)
+
+t.test("unregistering, or the race being removed, takes the race prefabs away", function()
+  local registered = { raceId = "r-3", missionId = "testlevel/timeTrial/001-Test", state = "registering",
+    ownerId = MY_ID, laps = 2, racers = { { id = MY_ID, name = "Me", status = "registered" } } }
+  serverSends("vracerMP_lobbyUpdated", registered)
+  runFrames(1)
+  t.assertEquals(fakePrefabScene.vracerMP_racePrefab_1, MAIN_PREFAB)
+  serverSends("vracerMP_lobbyUpdated", { raceId = "r-3", missionId = "testlevel/timeTrial/001-Test",
+    state = "registering", ownerId = MY_ID, laps = 2, racers = {} })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1, "unregistered")
+  serverSends("vracerMP_lobbyUpdated", registered)
+  runFrames(1)
+  serverSends("vracerMP_raceRemoved", { raceId = "r-3" })
+  runFrames(1)
+  t.assertNil(fakePrefabScene.vracerMP_racePrefab_1, "race ended or cancelled")
+end)
+
 t.test("layout editor shows sample content in every app", function()
   stubs.editing = true
   runFrames(1)
@@ -281,20 +352,5 @@ end)
 
 package.loaded["vracerMP/race/raceSession"] = nil
 package.loaded["vracerMP/tracks/startAreaMarkers"] = nil
-t.test("an older layout gets the new apps once and loses the old race panel", function()
-  local layoutInstaller = require("vracerMP/ui/layoutInstaller")
-  stubs.files["/settings/vracerMP/installedLayouts.json"] = { [LAYOUT_FILE] = true } -- before B-2
-  stubs.layoutApps = { { appName = "vracermpLobby" }, { appName = "vracermpRacePanel" }, { appName = "vracermpResults" } }
-  stubs.addedApps, stubs.removedAppIndexes = {}, {}
-  layoutInstaller.installIntoCurrentLayout()
-  t.assertEquals(#stubs.addedApps, 3, "race info, deltas and laps")
-  t.assertEquals(stubs.addedApps[2], "vracermpDeltas")
-  t.assertEquals(#stubs.removedAppIndexes, 1)
-  t.assertEquals(stubs.removedAppIndexes[1], 1, "0-based position of the race panel")
-  stubs.layoutApps = { { appName = "vracermpLobby" }, { appName = "vracermpResults" } }
-  layoutInstaller.installIntoCurrentLayout()
-  t.assertEquals(#stubs.addedApps, 3, "nothing more to add")
-  t.assertEquals(#stubs.removedAppIndexes, 1, "nothing more to remove")
-end)
-
+package.loaded["vracerMP/race/prefabAdapter"] = nil
 return t.runAll("clientController")
