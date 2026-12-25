@@ -4,9 +4,7 @@
 local t = require("tests/testRunner")
 
 local MY_ID = 4
-local LAYOUT_FILE = "/settings/ui_apps/layouts/default/beammp.uilayout.json"
-local stubs = { uiEvents = {}, serverMessages = {}, serverHandlers = {}, addedApps = {}, removedAppIndexes = {},
-  editing = false, files = {}, layoutApps = {} }
+local stubs = { uiEvents = {}, serverMessages = {}, serverHandlers = {}, editing = false, files = {} }
 
 local RACE_DATA = {
   name = "Circuito", classification = { closed = true }, defaultLaps = 2, startNode = 1,
@@ -43,14 +41,11 @@ local function installGlobals()
       getJBeamFilename = function() return "etk800" end, partConfig = "vehicles/etk800/856_m.pc" } end,
     getPlayerVehicleID = function() return 101 end,
   }
+  core_gamestate = { state = { state = "multiplayer", appLayout = "beammp", menuItems = "multiplayer" } }
+  core_gamestate.setGameState = function(_, appLayout) core_gamestate.state.appLayout = appLayout end
   extensions = {
     load = function() end,
     ui_appLayouts = {
-      getCurrentLayout = function() return { filename = LAYOUT_FILE, apps = stubs.layoutApps } end,
-      getAvailableLayouts = function() return { { filename = LAYOUT_FILE, apps = stubs.layoutApps } } end,
-      addApp = function(filename, appName) table.insert(stubs.addedApps, appName) return true end,
-      removeApp = function(filename, index) table.insert(stubs.removedAppIndexes, index) return true end,
-      setCurrentLayout = function() end,
       isEditing = function() return stubs.editing end,
     },
   }
@@ -128,12 +123,9 @@ local function runFrames(count, dt)
   for _ = 1, count do controller:update(dt or 0.1, dt or 0.1) end
 end
 
-t.test("installs our six apps into the current layout once", function()
+t.test("joining our server switches from BeamMP's layout to ours (B-20)", function()
   runFrames(1)
-  t.assertEquals(#stubs.addedApps, 6)
-  t.assertEquals(stubs.addedApps[1], "vracermpRaceInfo")
-  runFrames(30) -- the layout is checked again every 2 s
-  t.assertEquals(#stubs.addedApps, 6, "never added twice")
+  t.assertEquals(core_gamestate.state.appLayout, "vracermp")
 end)
 
 t.test("asks for the races with the map's tracks until the server welcomes us", function()
@@ -263,6 +255,21 @@ t.test("results of a race we left do not end our new race", function()
   t.assertEquals(lastUiView("VRacerMPRaceInfo").visible, true, "still racing r-1")
 end)
 
+t.test("our finish shows the banner, and the results wait until it is gone (B-19)", function()
+  serverSends("vracerMP_racerFinished", { raceId = "r-1", status = "finished", position = 2, racerCount = 3 })
+  runFrames(1)
+  local banner = lastUiView("VRacerMPBanner")
+  t.assertEquals(banner.title, "Finished")
+  t.assertEquals(banner.place.number .. banner.place.suffix, "2nd")
+  serverSends("vracerMP_raceResults", { raceId = "r-1", laps = 2, raceTrack = { name = "Circuito" }, racers = {} })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false, "held back by the banner")
+  runFrames(39) -- 4 s after the finish
+  t.assertEquals(lastUiView("VRacerMPBanner").visible, false)
+  t.assertEquals(lastUiView("VRacerMPResults").closeText, "Closes in 30 s", "its 30 s start now")
+  controller:handleUiAction({ action = "closeResults" })
+end)
+
 t.test("results show at the end and close on the button", function()
   serverSends("vracerMP_raceResults", { raceId = "r-1", laps = 2, raceTrack = { name = "Circuito" },
     racers = { { position = 1, name = "Me", status = "finished", raceStats = { totalTime = 90000, bestLapTime = 44000, gapToWinner = 0 } } } })
@@ -284,6 +291,31 @@ t.test("results close by themselves after 30 seconds", function()
   runFrames(280) -- 28 s more
   t.assertEquals(lastUiView("VRacerMPResults").closeText, "Closes in 2 s")
   runFrames(25)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+end)
+
+t.test("holding the results key shows the last results until it is released (B-19)", function()
+  controller:handleUiAction({ action = "resultsKeyDown" })
+  runFrames(1)
+  local results = lastUiView("VRacerMPResults")
+  t.assertTrue(results.visible)
+  t.assertNil(results.closeText, "a peek does not close by itself")
+  runFrames(400)
+  t.assertTrue(lastUiView("VRacerMPResults").visible, "still held")
+  controller:handleUiAction({ action = "resultsKeyUp" })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+end)
+
+t.test("the results key closes results that are up; its release does not open them", function()
+  serverSends("vracerMP_raceResults", { raceId = "r-2", laps = 1, raceTrack = { name = "Circuito" }, racers = {} })
+  runFrames(1)
+  t.assertTrue(lastUiView("VRacerMPResults").visible)
+  controller:handleUiAction({ action = "resultsKeyDown" })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPResults").visible, false)
+  controller:handleUiAction({ action = "resultsKeyUp" })
+  runFrames(1)
   t.assertEquals(lastUiView("VRacerMPResults").visible, false)
 end)
 
@@ -321,20 +353,4 @@ end)
 package.loaded["vracerMP/race/raceSession"] = nil
 package.loaded["vracerMP/tracks/startAreaMarkers"] = nil
 package.loaded["vracerMP/race/prefabAdapter"] = nil
-t.test("an older layout gets the new apps once and loses the old race panel", function()
-  local layoutInstaller = require("vracerMP/ui/layoutInstaller")
-  stubs.files["/settings/vracerMP/installedLayouts.json"] = { [LAYOUT_FILE] = true } -- before B-2
-  stubs.layoutApps = { { appName = "vracermpLobby" }, { appName = "vracermpRacePanel" }, { appName = "vracermpResults" } }
-  stubs.addedApps, stubs.removedAppIndexes = {}, {}
-  layoutInstaller.installIntoCurrentLayout()
-  t.assertEquals(#stubs.addedApps, 3, "race info, deltas and laps")
-  t.assertEquals(stubs.addedApps[2], "vracermpDeltas")
-  t.assertEquals(#stubs.removedAppIndexes, 1)
-  t.assertEquals(stubs.removedAppIndexes[1], 1, "0-based position of the race panel")
-  stubs.layoutApps = { { appName = "vracermpLobby" }, { appName = "vracermpResults" } }
-  layoutInstaller.installIntoCurrentLayout()
-  t.assertEquals(#stubs.addedApps, 3, "nothing more to add")
-  t.assertEquals(#stubs.removedAppIndexes, 1, "nothing more to remove")
-end)
-
 return t.runAll("clientController")

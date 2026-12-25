@@ -8,7 +8,8 @@ local testFiles = {
   "tests/shared/jsonEncoderTest.lua",
   "tests/server/raceTest.lua",
   "tests/server/raceCoordinatorTest.lua",
-  "tests/server/topLapTimesTest.lua",
+  "tests/server/personalBestsTest.lua",
+  "tests/server/personalBestsFileTest.lua",
   "tests/server/commandLineTest.lua",
   "tests/server/commandsTest.lua",
   "tests/client/gridBuilderTest.lua",
@@ -18,6 +19,8 @@ local testFiles = {
   "tests/client/racePrefabsTest.lua",
   "tests/client/uiViewsTest.lua",
   "tests/client/countdownAndPresenterTest.lua",
+  "tests/client/finishBannerAndResultsTest.lua",
+  "tests/client/layoutTest.lua",
   "tests/client/clientControllerTest.lua",
 }
 

@@ -5,6 +5,7 @@ local lobbyView = require("vracerMP/ui/lobbyView")
 local raceInfoView = require("vracerMP/ui/raceInfoView")
 local lapsView = require("vracerMP/ui/lapsView")
 local resultsView = require("vracerMP/ui/resultsView")
+local FinishBanner = require("vracerMP/ui/finishBanner")
 
 local M = {}
 
@@ -47,6 +48,12 @@ local SAMPLE_RESULTS = {
   },
 }
 
+local function buildSampleBanner()
+  local banner = FinishBanner.new()
+  banner:showFinish(1)
+  return banner:getView()
+end
+
 local function build()
   return {
     lobby = lobbyView.build(SAMPLE_TRACK, SAMPLE_LOBBY, SAMPLE_ME, SAMPLE_TOP_LAP_TIMES, { index = 2, count = 4 }),
@@ -54,6 +61,7 @@ local function build()
     deltas = SAMPLE_DELTAS,
     laps = lapsView.build(SAMPLE_HUD),
     countdown = { visible = true, text = "3", animationKey = 0, isGo = false },
+    banner = buildSampleBanner(),
     results = resultsView.build(SAMPLE_RESULTS, 1, 30),
   }
 end

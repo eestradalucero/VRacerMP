@@ -221,7 +221,7 @@ end)
 
 t.test("sample views show every app", function()
   local views = sampleViews.build()
-  for _, name in ipairs({ "lobby", "raceInfo", "deltas", "laps", "countdown", "results" }) do
+  for _, name in ipairs({ "lobby", "raceInfo", "deltas", "laps", "countdown", "banner", "results" }) do
     t.assertTrue(views[name].visible, name .. " is visible")
   end
 end)

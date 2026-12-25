@@ -102,7 +102,7 @@ local function buildPenalty(race, racer, penalty)
   }
 end
 
--- track: TopLapTimes:getTrack(). Entries fastest first: { name, model, lapTimeMs }.
+-- track: PersonalBests:getTrack(). Entries fastest first: { name, model, lapTimeMs }.
 local function buildTopLapTimes(track)
   local entries = {}
   for index, entry in ipairs(track.entries) do

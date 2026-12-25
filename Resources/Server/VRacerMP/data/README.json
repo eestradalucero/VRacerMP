@@ -1,0 +1,3 @@
+{
+  "about": "VRacerMP saves the personal best lap times here, in personalBests.json. This folder holds no code: hosts let plugins write only in such folders, and it must ship in the zip with a file in it."
+}

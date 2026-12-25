@@ -3,31 +3,17 @@
 -- here, not in JavaScript. The app shows the place large, then label / value rows.
 
 local timeFormat = require("vracerMP/shared/timeFormat")
+local placeText = require("vracerMP/ui/placeText")
 
 local M = {}
 
 local HIDDEN = { visible = false }
 
--- "st", "nd", "rd" or "th": 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st, 22nd, 23rd.
-local function getOrdinalSuffix(place)
-  local lastTwoDigits = place % 100
-  local lastDigit = place % 10
-  if lastTwoDigits >= 11 and lastTwoDigits <= 13 then return "th" end
-  if lastDigit == 1 then return "st" end
-  if lastDigit == 2 then return "nd" end
-  if lastDigit == 3 then return "rd" end
-  return "th"
-end
+local buildPlace = placeText.buildPlace
 
 local function getOrdinalPlace(place)
   if type(place) ~= "number" then return "-" end
-  return place .. getOrdinalSuffix(place)
-end
-
--- { number = "2", suffix = "nd" }; the app sets the suffix small and raised.
-local function buildPlace(place)
-  if type(place) ~= "number" then return { number = "-", suffix = "" } end
-  return { number = tostring(place), suffix = getOrdinalSuffix(place) }
+  return place .. placeText.getOrdinalSuffix(place)
 end
 
 local function buildRow(label, ms)
