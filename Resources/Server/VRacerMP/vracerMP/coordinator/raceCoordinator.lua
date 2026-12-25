@@ -3,8 +3,8 @@
 -- It is the only place that combines the race rules (races/*) with the edges
 -- (network, player directory, results announcement). Dependencies are injected, so tests
 -- can pass fakes:
---   { registry, network, playerDirectory, resultsAnnouncer, topLapTimes, trackDirectory,
---     pluginEvents? }
+--   { registry, network, playerDirectory, resultsAnnouncer, personalBests, trackDirectory,
+--     personalBestsFile?, pluginEvents? }
 -- The handle* methods answer client messages; the public methods without "handle" are what
 -- commands use (B-4). `requester` is a player ID or Race.SERVER (the console or a plugin).
 
@@ -14,7 +14,6 @@ local TrackRef = require("vracerMP/races/trackRef")
 local Race = require("vracerMP/races/race")
 local FakeRacer = require("vracerMP/testing/fakeRacer")
 local messageBuilder = require("vracerMP/coordinator/messageBuilder")
-local pluginPayloads = require("vracerMP/coordinator/pluginPayloads")
 local pluginPayloads = require("vracerMP/coordinator/pluginPayloads")
 local log = require("vracerMP/util/serverLog").log
 local timeFormat = require("vracerMP/shared/timeFormat")
@@ -26,6 +25,7 @@ local MIN_FAKE_LAP_SECONDS = 5
 local pluginEventName = protocol.pluginEvents
 
 local noPluginEvents = { publish = function() end }
+local noPersonalBestsFile = { writeRanking = function() return false end }
 
 local RaceCoordinator = {}
 RaceCoordinator.__index = RaceCoordinator
@@ -36,7 +36,8 @@ function RaceCoordinator.new(dependencies)
   self.network = dependencies.network
   self.playerDirectory = dependencies.playerDirectory
   self.resultsAnnouncer = dependencies.resultsAnnouncer
-  self.topLapTimes = dependencies.topLapTimes
+  self.personalBests = dependencies.personalBests
+  self.personalBestsFile = dependencies.personalBestsFile or noPersonalBestsFile
   self.trackDirectory = dependencies.trackDirectory
   self.pluginEvents = dependencies.pluginEvents or noPluginEvents
   self.fakeRacersByRaceId = {}
@@ -163,7 +164,7 @@ function RaceCoordinator:handleRequestLobbies(playerId, payload)
   for _, race in ipairs(self.registry:getAllRaces()) do
     self.network.sendToPlayer(playerId, toClient.lobbyUpdated, messageBuilder.buildLobby(race))
   end
-  for _, track in ipairs(self.topLapTimes:getAllTracks()) do
+  for _, track in ipairs(self.personalBests:getAllTracks()) do
     self.network.sendToPlayer(playerId, toClient.topLapTimes, messageBuilder.buildTopLapTimes(track))
   end
 end
@@ -370,22 +371,26 @@ end
 -- A lap entered the track's top ten (B-17): everyone's lobby gets the new list, and a new
 -- track record (place 1) is also announced in chat.
 local function announceTopLapTimes(self, missionId, place)
-  local track = self.topLapTimes:getTrack(missionId)
+  local track = self.personalBests:getTrack(missionId)
   self.network.broadcast(toClient.topLapTimes, messageBuilder.buildTopLapTimes(track))
   if place == 1 then announceTrackRecord(self, track.trackName, track.entries[1]) end
 end
 
 -- rawLapTimeMs: the lap as driven, without penalties (they count for the race total).
--- Fake racers are for testing and never enter the top ten.
+-- Fake racers are for testing and never enter the ranking. A new personal best of a player
+-- with a BeamMP account is saved at once (B-18); guests' bests are never saved.
 local function recordLapTime(self, race, racer, rawLapTimeMs)
   if not rawLapTimeMs or racer.isFake then return end
-  local place = self.topLapTimes:recordLap({
+  local isPersonalBest, place, isSaved = self.personalBests:recordLap({
     missionId = race.track.missionId,
     trackName = race.track.name,
     lapTimeMs = rawLapTimeMs,
     name = racer.name,
     model = racer.vehicle.model,
+    beammpId = racer.beammpId,
+    setAt = race.clock:getUtcIso(),
   })
+  if isPersonalBest and isSaved then self.personalBestsFile:writeRanking(self.personalBests:toSaveData()) end
   if place then announceTopLapTimes(self, race.track.missionId, place) end
 end
 

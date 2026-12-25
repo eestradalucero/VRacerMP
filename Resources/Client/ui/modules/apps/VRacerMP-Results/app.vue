@@ -1,6 +1,7 @@
 <!--
-  VRacerMP results (FIN-5): final standings. Closes with the Close button, the bindable
-  "Close VRacerMP results" control, after 30 s, or when a new race starts (B-6).
+  VRacerMP results (FIN-5): final standings. They open once our finish banner is gone (B-19)
+  and close with the Close button, the bindable results key, after 30 s, or when a new race
+  starts (B-6). While closed, holding the results key shows them again (B-19).
   Our own row is highlighted (B-7). Vracer look (B-16): the winner's row has a checkered edge,
   ours a red left rule, DNF rows are grey and the race's fastest lap is green. Lua sends { title, rows, closeText } in "VRacerMPResults".
   Every row, the header included, uses the same fixed column grid (in rem, so the header's

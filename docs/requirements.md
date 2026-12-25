@@ -104,7 +104,8 @@ and the race results sent to the server chat as JSON.
 ### 4.5 Race HUD (UI)
 
 The UI uses BeamNG's own look (fonts, colours, components). Apps are on screen by default,
-like BeamMP's chat, and players can move them in BeamNG's layout editor (architecture UI-T3..T7).
+in our own "VracerMP" layout (B-20), and players can move them in BeamNG's layout editor
+(architecture UI-T3..T7). The player's other layouts are never changed.
 
 | ID | Requirement | Priority | Status |
 |----|-------------|----------|--------|
@@ -127,12 +128,12 @@ like BeamMP's chat, and players can move them in BeamNG's layout editor (archite
 | FIN-2 | When the first racer finishes, a DNF timer starts (owner setting, default 120 s; 0 = no limit, no timer). Racers still racing when it runs out are DNF (`timeout`). | MVP | Agreed |
 | FIN-3 | A racer who disconnects during the race is DNF (`disconnected`). | MVP | Agreed |
 | FIN-4 | Unregistering or deleting the vehicle during the race is DNF (`retired`). | MVP | Proposed |
-| FIN-5 | The race ends when every racer is finished or DNF. An in-game results panel (position, name, total time, best lap, DNF reason) is shown to racers, with their own row highlighted. It closes with its Close button, a bindable control ("Close VRacerMP results"), after 30 s, or when a new race starts. Results are also posted to chat (LOG). | MVP | Agreed |
+| FIN-5 | The race ends when every racer is finished or DNF. An in-game results panel (position, name, total time, best lap, DNF reason) is shown to racers, with their own row highlighted. It opens once the racer's finish banner ("FINISHED 1st" or "DNF", 4 s, B-19) is gone, and closes with its Close button, a bindable control ("VRacerMP results: close, or hold to show"), after 30 s, or when a new race starts. While closed, holding that control shows the last results until it is released (B-19). Results are also posted to chat (LOG). | MVP | Agreed |
 | FIN-7 | Non-racers are not restricted during a race: they can drive on the track and collide with racers. | MVP | Agreed |
 | FIN-6 | After the race ends, pathnodes are removed and racers drive freely. | MVP | Proposed |
 | FIN-8 | The laps app has a **Retire** button while you race (from the grid until you finish). It asks "Retire from the race?" with **Yes, retire** / **Cancel**; the question cancels itself after 5 s. Retiring makes you DNF (`retired`) and you stay in the standings and results. | MVP | Agreed |
 | FIN-9 | When every player has dropped out (DNF): before GO the race is cancelled quietly (no results); after GO it finishes with results and everyone DNF, fake racers stop too. Either way the track is free for a new race. If someone finished, the race goes on as usual (FIN-5). | MVP | Agreed |
-| FIN-10 | **Top 10 lap times per track (B-17, was B-8's single server record).** Each track keeps its 10 best lap times since the server started (memory only, no files; persistence is B-18), all cars mixed, **one entry per player** (their best lap). Equal times keep the earlier lap ahead. Laps count as driven: a penalty counts for the race total, not for the lap here. Fake racers are excluded. The lobby lists them after the buttons (place, name, car, time; the record in green, your own row marked); #1 is the "Server record" row of the race info. A new #1 is announced in chat. | MVP | Agreed |
+| FIN-10 | **Top 10 lap times per track (B-17, was B-8's single server record).** Each track shows its 10 best lap times, all cars mixed, **one entry per player** (their best lap). Since B-18 every player's personal best is kept in one file (`data/personalBests.json`) and survives restarts; players are matched by BeamMP account id, guests are ranked but not saved. Equal times keep the earlier lap ahead. Laps count as driven: a penalty counts for the race total, not for the lap here. Fake racers are excluded. The lobby lists them after the buttons (place, name, car, time; the record in green, your own row marked); #1 is the "Server record" row of the race info. A new #1 is announced in chat. | MVP | Agreed |
 | FIN-11 | **Finish by command (B-12).** `finish [race]` ends a running race now, with results: racers who finished keep their result, everyone still racing is DNF (`stopped`). Owner only (console and plugins always). Before GO it is refused (use `cancel`, which gives no results). `remove [race] --all` retires everyone not finished, and FIN-9 then ends the race. | MVP | Agreed |
 
 ### 4.7 Results log (LOG)
@@ -289,3 +290,4 @@ All parts are feasible with BeamMP + BeamNG Lua. Risks, highest first:
 | 2026-11-16 | After the Baja 1000 event: vehicle configs no longer sent (B-1); DNF time 0 = no limit (FIN-2, B-5); results close with a bindable control and after 30 s, own row highlighted (FIN-5, B-6, B-7). Pending work is tracked in [backlog](backlog.md). |
 | 2026-12-02 | FIN-10 becomes the top 10 lap times per track (B-17): one entry per player, earlier lap ahead on ties, laps as driven (penalties count for the total only). The lobby shows status and buttons under the description, then the top 10. |
 | 2026-11-16 | Added FIN-10 (server lap record, B-8) and TIME-7 (time penalties, framework only). Results schema: `rawTime`, `penaltyTime`, `lapPenalties`, `penalties`. Controls get their own VRacerMP section. The missed-checkpoint catch-up (B-3) was built, finished races at GO in game, and was dropped by the user: BeamNG's default checkpoint logic stays. |
+| 2026-12-18 | FIN-5 (B-19): a finish banner ("FINISHED 1st" / "DNF") before the results, which wait for it; the results control also shows the last results while held. |

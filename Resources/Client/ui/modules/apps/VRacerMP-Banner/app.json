@@ -1,0 +1,22 @@
+{
+  "domElement": "<vracermp-banner></vracermp-banner>",
+  "directive": "vracermpBanner",
+  "name": "VRacerMP Finish Banner",
+  "description": "\"FINISHED 1st\" or \"DNF\" when your VRacerMP race ends",
+  "types": ["ui.apps.categories.racing"],
+  "category": "Gameplay",
+  "author": "VRacerMP",
+  "version": "1.0",
+  "css": {
+    "top": "18%",
+    "left": "0px",
+    "right": "0px",
+    "margin": "auto",
+    "width": "1000px",
+    "height": "260px"
+  },
+  "isAuxiliary": false,
+  "interactive": "no",
+  "preserveAspectRatio": false,
+  "vue": true
+}

@@ -4,10 +4,14 @@ local protocol = require("vracerMP/shared/protocol")
 local RaceRegistry = require("vracerMP/races/raceRegistry")
 local RaceCoordinator = require("vracerMP/coordinator/raceCoordinator")
 local ResultsAnnouncer = require("vracerMP/results/resultsAnnouncer")
-local TopLapTimes = require("vracerMP/records/topLapTimes")
+local PersonalBests = require("vracerMP/records/personalBests")
 local TrackDirectory = require("vracerMP/tracks/trackDirectory")
 
 local toClient = protocol.toClient
+
+-- Fake ranking file (B-18): remembers what was saved.
+local savedRanking = {}
+function savedRanking:writeRanking(saveData) table.insert(self.saves, saveData) return true end
 
 local function newSetup()
   local clock = fakes.newClock(0)
@@ -18,10 +22,12 @@ local function newSetup()
     network = network,
     playerDirectory = fakes.newPlayerDirectory(),
     resultsAnnouncer = ResultsAnnouncer.new(network),
-    topLapTimes = TopLapTimes.new(),
+    personalBests = PersonalBests.new(),
+    personalBestsFile = savedRanking,
     trackDirectory = TrackDirectory.new(),
   })
-  return { clock = clock, network = network, coordinator = coordinator, registry = registry }
+  savedRanking.saves = {}
+  return { clock = clock, network = network, coordinator = coordinator, registry = registry, savedRanking = savedRanking }
 end
 
 local function addFakeRacer(setup, playerId, lapSeconds)
@@ -276,6 +282,23 @@ t.test("players who join get the top lap times; fake racers enter none", functio
   setup.coordinator:handleRequestLobbies(9)
   t.assertEquals(setup.network:getLastPayload(toClient.topLapTimes, 9).entries[1].name, "Player1")
   t.assertEquals(setup.network:getLastPayload(toClient.welcome, 9).protocolVersion, 2)
+end)
+
+t.test("a new personal best is saved at once, with its time and account (B-18)", function()
+  local setup = newSetup()
+  register(setup, 1)
+  local raceId = getRaceId(setup)
+  setup.coordinator:handleConfigure(1, { raceId = raceId, laps = 2 })
+  setup.coordinator:handleStartRace(1, { raceId = raceId })
+  setup.coordinator:handleGridReady(1, { raceId = raceId })
+  runTicks(setup, 3000)
+  for crossing = 1, 8 do
+    reportCrossing(setup, 1, raceId, crossing, crossing * 8000 - (crossing > 4 and 2000 or 0), crossing % 4 == 0)
+  end
+  t.assertEquals(#setup.savedRanking.saves, 2, "both laps were personal bests")
+  local best = setup.savedRanking.saves[2].tracks[fakes.newTrackData().missionId].bests["beammp:id1"]
+  t.assertEquals(best.lapTimeMs, 30000)
+  t.assertEquals(best.setAt, "2026-11-08T12:00:00Z")
 end)
 
 t.test("the top lap times take the lap as driven: the penalty counts for the total only", function()
