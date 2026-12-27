@@ -16,12 +16,14 @@ local RaceSession = require("vracerMP/race/raceSession")
 local playerVehicle = require("vracerMP/race/playerVehicle")
 local RacePrefabs = require("vracerMP/race/racePrefabs")
 local prefabAdapter = require("vracerMP/race/prefabAdapter")
+local DragController = require("vracerMP/drag/dragController")
 local Countdown = require("vracerMP/ui/countdown")
 local UiPresenter = require("vracerMP/ui/uiPresenter")
 local uiBridge = require("vracerMP/ui/uiBridge")
 local layoutSelector = require("vracerMP/ui/layoutSelector")
 local oldLayoutCleanup = require("vracerMP/ui/oldLayoutCleanup")
 local lobbyView = require("vracerMP/ui/lobbyView")
+local dragStripView = require("vracerMP/ui/dragStripView")
 local raceInfoView = require("vracerMP/ui/raceInfoView")
 local lapsView = require("vracerMP/ui/lapsView")
 local DeltaDisplay = require("vracerMP/ui/deltaDisplay")
@@ -67,6 +69,7 @@ function ClientController.new()
   self.startAreaMarkers = StartAreaMarkers.new()
   self.racePrefabs = RacePrefabs.new(prefabAdapter) -- B-11
   self.racePrefabs:removeLeftovers()
+  self.dragController = DragController.new(showNotice, function(view) self.finishBanner:show(view) end) -- B-21
   oldLayoutCleanup.removeOurAppsFromOldLayouts() -- B-20
   return self
 end
@@ -80,10 +83,13 @@ local function serializeTracksForServer(tracks)
 end
 
 -- Asks for the races and lap records, and tells the server which tracks this map has, so
--- races can be created by command (B-4).
+-- races can be created by command (B-4), and its drag strips (B-21).
 local function requestLobbies(self)
   log('D', logTag, "asking the server for races; reporting " .. #self.tracks .. " tracks")
-  clientNetwork.send(toServer.requestLobbies, { tracks = serializeTracksForServer(self.tracks) })
+  clientNetwork.send(toServer.requestLobbies, {
+    tracks = serializeTracksForServer(self.tracks),
+    strips = self.dragController:loadStripsForServer(),
+  })
 end
 
 -- A message sent while we are still joining the server can be lost, so we ask again every
@@ -114,6 +120,7 @@ end
 function ClientController:unloadLevel()
   endSession(self)
   self.racePrefabs:removeAll()
+  self.dragController:clear()
   self.startAreaMarkers:clear()
   self.tracks = {}
   self.resultsScreen:clear()
@@ -243,6 +250,7 @@ local function listenToServerOnce(self)
   for eventName, handler in pairs(messageHandlers) do
     clientNetwork.listen(eventName, function(payload) handler(self, payload) end)
   end
+  self.dragController:listenToServer()
   self.isListening = true
 end
 
@@ -291,14 +299,28 @@ local function refreshPanelTrackAndLobby(self, myPlayerId)
   end
 end
 
+-- The registration panel shows one thing at a time: a drag strip we race or wait at goes
+-- first, then a race track, then the drag strip we stand at (B-21).
+local function buildRegistrationViews(self, me)
+  local dragStrip = self.dragController:buildPanelView(me, function(rankingId)
+    return self.topLapTimesStore:findEntries(rankingId)
+  end)
+  if self.dragController:isTakingPart() then return lobbyView.HIDDEN, dragStrip end
+  local lobby = lobbyView.build(self.panelTrack, self.panelLobby, me,
+    self.panelTrack and self.topLapTimesStore:findEntries(self.panelTrack.missionId), self.panelTrackChoice)
+  if lobby.visible or isRacingNow(self) then return lobby, dragStripView.HIDDEN end
+  return lobby, dragStrip
+end
+
 local function buildViews(self)
   if uiBridge.isLayoutEditorOpen() then return sampleViews.build() end
   local myPlayerId = clientNetwork.getMyPlayerId()
   local me = { playerId = myPlayerId, name = clientNetwork.getMyName() }
   refreshPanelTrackAndLobby(self, myPlayerId)
+  local lobby, dragStrip = buildRegistrationViews(self, me)
   return {
-    lobby = lobbyView.build(self.panelTrack, self.panelLobby, me,
-      self.panelTrack and self.topLapTimesStore:findEntries(self.panelTrack.missionId), self.panelTrackChoice),
+    lobby = lobby,
+    dragStrip = dragStrip,
     raceInfo = self.session and raceInfoView.build(self.session:getHudData(),
       self.topLapTimesStore:findRecord(self.session.track.missionId)) or raceInfoView.HIDDEN,
     deltas = self.deltaDisplay:getView(self.session ~= nil),
@@ -349,11 +371,13 @@ function ClientController:update(dtReal, dtSim)
   refreshStartArea(self, dtReal)
   refreshRacePrefabs(self)
   updateSession(self, dtSim)
+  self.dragController:update(dtReal, isRacingNow(self))
   updateUi(self, dtReal)
 end
 
 local function renderStartAreaMarkers(self, dt)
   local openTracks = startAreaVisibility.getTracksOpenForRegistration(self.tracks, self.lobbyStore, isRacingNow(self))
+  for _, area in ipairs(self.dragController:getAreasToMark(isRacingNow(self))) do table.insert(openTracks, area) end
   self.startAreaMarkers:render(openTracks, dt)
 end
 

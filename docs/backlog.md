@@ -35,6 +35,7 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-18 | Keep the top lap times across server restarts, within the host's upload rules | Temporary file ranking done (tested 2026-12-25); website later |
 | B-19 | Finish banner ("FINISHED 1st" / "DNF"); results key: close, or hold to show | Done (tested 2026-12-25) |
 | B-20 | Own UI layout "VracerMP", selected on our server; our apps leave the player's other layouts | Done (tested 2026-12-25) |
+| B-21 | Multiplayer drag racing: duels with a queue, on the map's own drag strips | Done, passed in game 2026-12-27 (one player and fake drivers; two real players still to be tried) |
 
 ---
 
@@ -164,6 +165,61 @@ Kept as the base for future penalties (speed zones, vehicle repairs, …):
 - Waiting: the user researches off-road horsepower categories to set the division limits.
 - Earlier ideas: one entry per player; shown at registration. Open: best lap or best race time,
   and whether rankings outlive a server restart (we agreed not to write files on the server).
+
+### B-21 Multiplayer drag racing (format agreed 2026-12-26)
+**Format**
+- Duels with a queue: the first two race, then the next two. Tournament bracket later.
+- The tree starts by itself once both cars are staged; nobody presses Start.
+- One player can run alone to set a time.
+- First to the line wins (reaction time + elapsed time); a false start or leaving the lane
+  loses. Handicap racing (dial-in) later.
+- Top 10 of quarter-mile times per strip, saved like the lap times (B-18).
+
+**Joining, queue, solo runs, results** (agreed 2026-12-27)
+- Join in a marked area behind the start line, in the registration panel: Race someone, Run
+  alone, Leave. The panel shows the strip, the queue and the strip's top 10.
+- One queue per strip, first come first served. "Race someone" pairs with the next player who
+  chose it, in queue order (no challenging by name). First of the pair gets the right lane.
+- Somebody waiting for an opponent does not hold up solo runs behind them.
+- Waiting for an opponent with nobody else in the queue: a Start race button runs alone at
+  once; after 90 s it happens by itself.
+- 90 s to stage once called, or you lose your place; a ready opponent keeps their turn and
+  gets the next player.
+- Results: our banner (winner, 2nd, false start; the time on a solo run) and BeamNG's timeslip.
+  Race again rejoins the queue from anywhere.
+- Top 10: quarter-mile time without reaction time, one entry per player; duels and solo runs
+  count, disqualified runs don't. Chat only hears about new strip records.
+- Players near the strip see the lights and boards of the run (spectators).
+- Circuit races and drag run at the same time on one map; one player is in one of them.
+- BeamNG's practice (staging without joining) stays; a notice and the panel say its times are
+  not saved for the rankings.
+- Testing alone: fake drivers that join the queue, and race each other to test spectating.
+
+**How** (BeamNG 0.41, `lua/ge/extensions/gameplay/drag/`)
+- Strips come from the map (`levels/<level>/dragstrips/`), not from missions.
+- BeamNG's drag code asks a global, `multiplayer_gamemodes_drag_drag`, for a multiplayer
+  mode; 0.41 ships none. We set that global only during a duel and remove it afterwards, so
+  practice on the strip stays BeamNG's own, and no file of ours takes a BeamNG name.
+- Our server picks the lanes, waits until both PCs report "staged", sends one start message
+  with the tree's random delay, and decides the winner from the reported times.
+- Each PC acts as its own "host" in BeamNG's terms: it runs the tree for both lanes itself
+  and times only its own car, from its own green light. Ping doesn't change the times.
+- BeamNG's multiplayer code doesn't pass on disqualifications, so we send them ourselves:
+  without it the other PC could show the red-light driver as the winner.
+- The opponent is a BeamNG racer without a car on our PC: their game reports their lights,
+  disqualification and times. Our PC never measures their car.
+- The VracerMP layout (B-20) needs BeamNG's `topCenterApps` (tree) and `dragRace`
+  (timeslip); without them neither would show on our server.
+
+**Steps**
+1. **Done, passed in game 2026-12-27.** Two-player test (no UI of ours): a testing-only command starts one duel, against another
+   player or a fake opponent. Passes when, on both PCs: both lanes stage and the lights
+   match, a red light loses, times and winner are the same, and BeamNG's own practice still
+   works afterwards. If the slot fails, fall back to our own tree and timers, using only the
+   strip data.
+2. **Done, passed in game 2026-12-27** (one player and fake drivers). Queue, registration at
+   the strip, results, solo runs, watching, top 10 per strip.
+3. Still to try: two real players, for the effect of lag.
 
 ### B-20 Own UI layout (agreed 2026-12-24)
 - Problem: our apps were added to the layouts on screen (BeamMP's, freeroam, radial ...), so

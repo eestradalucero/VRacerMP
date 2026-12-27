@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRacerMP drag racing preview (B-21)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@1,800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+  /* Vracer brand values, copied from VRacerMP-Theme/vracerTheme.scss */
+  :root {
+    --red: #ac0000; --red-press: #8a0000; --navy: #1e2037; --silver: #c7c7c7; --green: #62ee1a; --white: #fff;
+    --hud-panel: rgba(21, 23, 42, 0.92); --hud-line: rgba(255, 255, 255, 0.12); --hud-row: rgba(255, 255, 255, 0.08);
+    --raised: #282b47;
+    --hud-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    --font-display: "Kanit", "Arial Black", sans-serif;
+    --font-text: "Noto Sans", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #0d0e1a; color: var(--white); font: 16px/1.45 var(--font-text); }
+  h1, h2 { font-family: var(--font-display); font-style: italic; text-transform: uppercase; line-height: 1; margin: 0; }
+  h1 { font-size: 30px; }
+  h2 { font-size: 22px; margin: 44px 0 6px; }
+  .note { color: var(--silver); max-width: 70ch; margin: 6px 0 0; }
+
+  /* The panel, as in VRacerMP-Lobby (330 px wide in the game) ------------------------------ */
+  .states { display: grid; grid-template-columns: repeat(auto-fill, 330px); gap: 32px 28px; margin-top: 20px; align-items: start; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 8px; }
+  figcaption b { display: block; }
+  figcaption span { color: var(--silver); font-size: 14px; }
+  .panel {
+    background: var(--hud-panel); border-top: 3px solid var(--red); border-radius: 4px;
+    padding: 0.7em 0.8em; display: flex; flex-direction: column; gap: 0.5em; box-shadow: 0 0 0 1px #23263f;
+  }
+  .label { font-size: 0.75em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--silver); }
+  .display { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.95; }
+  .strip-name { font-size: 1.4em; }
+  .status { font-size: 0.85em; color: var(--silver); }
+  .headline { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.5em 0; border: solid var(--hud-line); border-width: 1px 0; }
+  .headline .big { font-size: 1.55em; }
+  .headline .clock { font-size: 1.7em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .headline .green { color: var(--green); }
+  .rows { display: flex; flex-direction: column; gap: 0.15em; }
+  .row { display: flex; align-items: baseline; gap: 0.6em; padding: 0.15em 0.4em; }
+  .row.me { background: var(--hud-row); box-shadow: inset 3px 0 0 var(--red); }
+  .row .n { min-width: 1.2em; }
+  .row .who { flex: 1; min-width: 0; }
+  .row .vs { color: var(--silver); font-size: 0.85em; padding: 0 0.15em; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4em; }
+  button { font: italic 700 0.95em var(--font-text); text-transform: uppercase; padding: 0.4em 0.9em; border-radius: 4px; border: 2px solid var(--white); background: transparent; color: var(--white); cursor: pointer; }
+  button:hover { background: var(--raised); }
+  button.primary { background: var(--red); border-color: var(--red); }
+  button.primary:hover { background: var(--red-press); }
+  button.go { background: var(--green); border-color: var(--green); color: var(--navy); }
+  button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; row-gap: 0.1em; padding-top: 0.4em; border-top: 1px solid var(--hud-line); }
+  .top > .label { grid-column: 1 / -1; }
+  .top > div:not(.label) { display: contents; }
+  .top > div > span { padding: 0.1em 0.3em; }
+  .top .car { font-size: 0.85em; color: var(--silver); }
+  .top .time { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .top .record { color: var(--green); }
+  .top .me > span { background: var(--hud-row); }
+  .top .me > span:first-child { box-shadow: inset 3px 0 0 var(--red); }
+
+  /* The banner, on a 1920x1080 screen scaled to fit ------------------------------------------ */
+  .banner-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .banner-buttons button[aria-pressed="true"] { background: var(--white); color: var(--navy); }
+  .screen { width: 100%; max-width: 1200px; aspect-ratio: 16 / 9; container-type: inline-size; position: relative; overflow: hidden; border-radius: 6px;
+    background: linear-gradient(180deg, #7aa7c9 0%, #b9cfdc 38%, #8c9a7a 39%, #5d6b4c 55%, #3a3f38 100%); }
+  .road { position: absolute; inset: 39% 0 0; background: linear-gradient(180deg, #55585c, #2b2c30); clip-path: polygon(48% 0, 52% 0, 88% 100%, 12% 100%); }
+  .road::after { content: ""; position: absolute; left: 49.8%; width: 0.5%; top: 0; bottom: 0; background: #ddd; }
+  .banner { position: absolute; left: 0; right: 0; top: 18%; height: 24%; display: flex; align-items: center; justify-content: center; }
+  .banner-in { font-size: 6.25cqw; text-align: center; text-shadow: var(--hud-shadow); white-space: nowrap; }
+  .banner-in .green { color: var(--green); }
+  .banner-in .suffix { font-size: 0.55em; vertical-align: 0.62em; margin-left: 0.04em; }
+  .banner-in .second { font-size: 0.42em; margin-top: 0.25em; }
+  .play .banner-in { animation: fade 0.2s linear both, pop 0.2s both; }
+  .play { animation: out 0.8s linear 3.2s forwards; }
+  @keyframes fade { from { opacity: 0; } 40% { opacity: 0.8; } to { opacity: 1; } }
+  @keyframes pop { 0% { transform: scale(0.22); } 85% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  @keyframes out { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .play, .play .banner-in { animation: none; } }
+</style>
+</head>
+<body>
+<h1>Drag racing preview</h1>
+<p class="note">You are "Yomilo" in every example. The panel sits where the race registration panel is today, and hides while you are running.</p>
+
+<h2>The panel at the strip</h2>
+<div class="states" id="states"></div>
+
+<h2>The banner after a run</h2>
+<p class="note">Same size, place and animation as the race banner. BeamNG's timeslip shows at the right edge at the same time.</p>
+<div class="banner-buttons" id="bannerButtons"></div>
+<div class="screen"><div class="road"></div><div id="bannerHost"></div></div>
+
+<script>
+const ME = "Yomilo"
+const TOP = [["Marcos", "Moonhawk", "10.214"], ["Luisa", "Scintilla", "10.870"], ["Yomilo", "Barstow", "11.324"], ["Beto", "Bolide", "12.051"], ["Ana", "ETK K", "12.660"]]
+
+const states = [
+  { name: "1. You arrive, nobody is here", about: "Two ways to join.",
+    status: "The strip is free.", buttons: [["Run alone"], ["Race someone", "primary"]], top: true },
+  { name: "2. You arrive, others are racing", about: "You can watch without joining.",
+    now: ["Marcos", "Luisa"], queue: [["Beto", "Ana"], ["Chuy"]], buttons: [["Run alone"], ["Race someone", "primary"]], top: true },
+  { name: "3. Waiting for an opponent, empty queue", about: "Start race runs alone now. At 0:00 it does so by itself.",
+    headline: ["Waiting for an opponent", "1:12"], status: "You run alone when the time is up.",
+    buttons: [["Leave"], ["Start race", "go"]], top: true },
+  { name: "4. In the queue", about: "Your run is marked.",
+    headline: ["3rd in line"], now: ["Marcos", "Luisa"], queue: [["Beto", "Ana"], ["Chuy"], [ME, null]],
+    buttons: [["Leave"]], top: true },
+  { name: "5. You are next", about: "Time to drive up behind the line.",
+    headline: ["You are next", "", "green"], status: "Right lane, against Dany.", now: ["Beto", "Ana"], queue: [[ME, "Dany"]],
+    buttons: [["Leave"]] },
+  { name: "6. Your turn, against someone", about: "The lights start once both are staged. At 0:00 you lose your place.",
+    headline: ["Stage in the right lane", "1:24", "green"], status: "Against Dany. Dany is ready.", buttons: [["Leave"]] },
+  { name: "7. Your turn, alone", about: "The lights start once you are staged.",
+    headline: ["Stage in the right lane", "1:24", "green"], status: "Running alone.", buttons: [["Leave"]] },
+  { name: "8. After your run", about: "Works from anywhere; hides after 60 seconds.",
+    headline: ["Your time", "11.324"], status: "Your best here: 11.324. You are 3rd in the top 10.",
+    buttons: [["Close"], ["Run alone"], ["Race again", "primary"]] },
+  { name: "9. You stage without joining", about: "BeamNG's practice. The same notice shows on screen when it starts.",
+    headline: ["Practice run"], status: "This time is not saved for the rankings. Join to set one that counts.",
+    buttons: [["Run alone"], ["Race someone", "primary"]], top: true },
+]
+
+const runText = (run) => run.length === 1 ? `${run[0]} <span class="vs">alone</span>`
+  : run[1] ? `${run[0]} <span class="vs">vs</span> ${run[1]}` : `${run[0]} <span class="vs">needs an opponent</span>`
+const row = (run, number) => `<div class="row ${run.includes(ME) ? "me" : ""}"><span class="n display">${number}</span><span class="who">${runText(run)}</span></div>`
+
+function buildPanel(s) {
+  const parts = [`<div class="label">Drag strip</div><div class="display strip-name">Pista de Arrancones</div>`]
+  if (s.headline) parts.push(`<div class="headline"><span class="display big ${s.headline[2] || ""}">${s.headline[0]}</span>${s.headline[1] ? `<span class="clock">${s.headline[1]}</span>` : ""}</div>`)
+  if (s.status) parts.push(`<div class="status">${s.status}</div>`)
+  if (s.now) parts.push(`<div class="rows"><div class="label">Racing now</div><div class="row"><span class="who">${runText(s.now)}</span></div></div>`)
+  if (s.queue) parts.push(`<div class="rows"><div class="label">Queue</div>${s.queue.map((run, i) => row(run, i + 1)).join("")}</div>`)
+  parts.push(`<div class="buttons">${s.buttons.map(([text, kind]) => `<button type="button" class="${kind || ""}">${text}</button>`).join("")}</div>`)
+  if (s.top) parts.push(`<div class="top"><div class="label">Top 10 &middot; quarter mile</div>${TOP.map(([name, car, time], i) =>
+    `<div class="${name === ME ? "me" : ""}"><span class="display">${i + 1}</span><span>${name}</span><span class="car">${car}</span><span class="time ${i ? "" : "record"}">${time}</span></div>`).join("")}</div>`)
+  return `<figure><figcaption><b>${s.name}</b><span>${s.about}</span></figcaption><div class="panel">${parts.join("")}</div></figure>`
+}
+document.getElementById("states").innerHTML = states.map(buildPanel).join("")
+
+const banners = {
+  "Won": [`<span class="green">Winner</span>`, "11.324"],
+  "Lost": [`Finished <span class="green">2<span class="suffix">nd</span></span>`, "11.324"],
+  "False start": ["False start", ""],
+  "Left the lane": ["Out of lane", ""],
+  "Alone": ["11.324", ""],
+  "Alone, best time": ["11.324", `<span class="green">Your best</span>`],
+  "Strip record": ["10.198", `<span class="green">Strip record</span>`],
+}
+function showBanner(name) {
+  const [first, second] = banners[name]
+  document.getElementById("bannerHost").innerHTML = `<div class="banner play"><div class="banner-in display">${first}${second ? `<div class="second">${second}</div>` : ""}</div></div>`
+  for (const b of document.querySelectorAll("#bannerButtons button")) b.setAttribute("aria-pressed", b.textContent === name)
+}
+document.getElementById("bannerButtons").innerHTML = Object.keys(banners).map((name) => `<button type="button">${name}</button>`).join("")
+document.getElementById("bannerButtons").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") showBanner(e.target.textContent) })
+showBanner("Won")
+</script>
+</body>
+</html>

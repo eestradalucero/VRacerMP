@@ -1,7 +1,7 @@
 -- VRacerMP server: finds what a command is about (B-4): the race, the players, the settings.
 --
--- context = { coordinator, registry, trackDirectory, playerDirectory, requester, prefix,
---             testingCommands }
+-- context = { coordinator, registry, trackDirectory, playerDirectory, stripCoordinator,
+--             stripDirectory, requester, prefix, testingCommands }
 -- `requester` is the player who typed the command, or Race.SERVER for the console or a plugin.
 
 local Race = require("vracerMP/races/race")

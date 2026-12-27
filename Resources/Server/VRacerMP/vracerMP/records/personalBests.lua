@@ -143,6 +143,15 @@ end
 
 -- Reading ---------------------------------------------------------------------------
 
+-- The player's best on the track and its place among all players: lapTimeMs, place; nil without
+-- one. player = { name, beammpId? }.
+function PersonalBests:findStanding(missionId, player)
+  local track = self.tracks[missionId]
+  local best = track and track.bests[getPlayerKey(player)]
+  if not best then return nil end
+  return best.lapTimeMs, findPlace(getSortedBests(track), best)
+end
+
 local function buildTopEntries(self, track)
   local entries = {}
   for index, best in ipairs(getSortedBests(track)) do

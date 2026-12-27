@@ -194,6 +194,15 @@ Resources/
       commands/commandTargets.lua     -- which race, which players, which settings; permissions
       commands/raceCommands.lua       -- create, add, remove, set, start, cancel, fake
       commands/infoCommands.lua       -- tracks, races
+      commands/dragCommands.lua       -- drag: the testing command for drag racing (B-21)
+      drag/stripCoordinator.lua       -- class StripCoordinator: the queue at each strip; calls the next run (B-21)
+      drag/stripQueue.lua             -- class StripQueue: who is next, and against whom (pure)
+      drag/duel.lua                   -- class Duel: the rules of a run: staging, disqualification, who wins (pure)
+      drag/duelCoordinator.lua        -- class DuelCoordinator: driver reports -> run changes, messages, ranking
+      drag/duelMessages.lua           -- run and strip payloads (pure)
+      drag/disqualification.lua       -- BeamNG's disqualification reasons and their texts (pure)
+      drag/stripDirectory.lua         -- class StripDirectory: the map's drag strips, as clients report them
+      testing/fakeDragDriver.lua      -- class FakeDragDriver: a pretend opponent, testing builds
       commands/pluginQueries.lua      -- vracerMP_query: tracks, races as JSON arrays (B-12)
       commands/raceText.lua           -- one-line descriptions of races and tracks (pure)
       commands/commandsDoc.lua        -- the generated part of docs/commands.md (pure)
@@ -205,6 +214,7 @@ Resources/
       races/trackRef.lua              -- class TrackRef (pure)
       races/standings.lua             -- positions (pure functions); final order includes penalties
       records/personalBests.lua       -- class PersonalBests: everyone's best lap per track; top 10 shown (pure, B-18)
+      records/rankingKeeper.lua       -- class RankingKeeper: ranks a time, saves and sends the top 10; laps and drag (B-21)
       records/personalBestsFile.lua   -- saves them in data/personalBests.json (edge: the only file that uses io)
       races/gapTracker.lua            -- class GapTracker (pure)
       network/serverNetwork.lua       -- send / broadcast / decode (edge: MP.*)
@@ -239,7 +249,20 @@ Resources/
       race/prefabAdapter.lua          -- the only file that spawns and removes prefabs in BeamNG's scene (B-11)
       race/gridPlacement.lua          -- teleport to grid slot via BeamNG startPosition (freeze later)
       race/playerVehicle.lua          -- the player's vehicle: id, position, model
+      drag/dragController.lua         -- class DragController: queue, driving and watching at the strips (B-21)
+      drag/stripStore.lua             -- class StripStore: who races and waits at each strip (pure)
+      drag/stripArea.lua              -- where the car is around a strip: joining, watching (pure)
+      drag/runTracker.lua             -- class RunTracker: runs being staged, for who comes to watch (pure)
+      drag/spectatorSession.lua       -- class SpectatorSession: a run we watch (pure)
+      drag/practiceWatcher.lua        -- class PracticeWatcher: "this time is not saved" (pure)
+      drag/duelSession.lua            -- class DuelSession: one run we drive, from the call to the timeslip (pure)
+      drag/dragEngineAdapter.lua      -- the only file that runs BeamNG's drag code (gameplay/drag)
+      drag/multiplayerSlot.lua        -- fills BeamNG's multiplayer drag slot during a run or while queued (edge)
+      drag/stripCatalog.lua           -- the map's drag strips (edge: gameplay/drag)
       ui/lobbyView.lua                -- lobby view model (pure)
+      ui/dragStripView.lua            -- drag strip view model, shown in the lobby app (pure, B-21)
+      ui/dragBanner.lua               -- the finish banner after a drag run (pure, B-21)
+      ui/dragText.lua                 -- drag times, clocks and disqualifications as text (pure)
       ui/raceInfoView.lua             -- race info view model: place, times, record (pure, B-2)
       ui/lapsView.lua                 -- laps-and-retire view model (pure, B-2)
       ui/deltaDisplay.lua             -- class: when each gap delta is shown (pure, B-2)
@@ -471,3 +494,5 @@ None open. A-1 to A-7 were all accepted on 2026-11-08:
 | 2026-12-17 | Saved personal bests (B-18, temporary until a website): `PersonalBests` replaces `TopLapTimes` and keeps every player's best per track, keyed `beammp:<account id>` (prefixed so JSON readers keep keys as text) or `guest:<name>`; guests are left out of `toSaveData()`. The top 10 is sorted on demand (lap time, then a lap counter saved with the file, so ties keep the earlier lap ahead after a restart). `PersonalBestsFile` (edge) reads the file once at start and rewrites it, indented, on each new saved best; a file it cannot decode is never written over. Its methods are `readRanking`/`writeRanking`, not `load`/`save`: upload scanners match `load(`. The host's sandbox makes the plugin's top folder read-only, so `data/` ships in the zip with `README.json`; `checkHostRules.py` now allows `io.open` (the host notes it) but nothing else from `io`. Protocol unchanged. |
 | 2026-12-18 | Finish banner (B-19): its own app, `vracermpBanner`, wider than the countdown (BeamNG clips each app to its box) and centred on the same spot. `FinishBanner` keeps it up 4 s, the length of its CSS animation; `ResultsScreen` holds the results back until then. The results key uses the same input action as before (`vracerMP_closeResults`, so binds survive) with `onDown` / `onUp`. |
 | 2026-12-24 | Own UI layout (B-20): shipped as a BeamNG "original" layout instead of copied from the player's BeamMP layout, so BeamNG handles edits, resets and new apps. `layoutInstaller` is gone; `oldLayoutCleanup` uses its record (`/settings/vracerMP/installedLayouts.json`) once to undo its changes, then deletes it. |
+| 2026-12-26 | Drag duels, two-player test (B-21): BeamNG's own drag code does staging, tree, timers, boards and timeslip; we fill its empty multiplayer slot (`_G.multiplayer_gamemodes_drag_drag`) during a duel only. Every PC answers that it is the host, runs both lanes' tree from the server's one start message and times only its own car; the opponent is a racer without a car, so a real and a fake opponent take the same path. The server (`drag/duel.lua` rules, `drag/duelCoordinator.lua` messages) decides the winner: least reaction + elapsed time among drivers not disqualified. All calls into BeamNG's drag code start behind `pcall`: a game update that breaks it cancels the duel with a reason. |
+| 2026-12-27 | Drag queue, solo runs, watching and top 10 (B-21): run messages go to everyone, and each PC decides by its distance whether to show them, so nobody has to register as a spectator. A strip's times use the lap ranking and its file under the id `drag:<level>/<stripId>`; `RankingKeeper` serves both. The strip shows in the lobby app instead of a new app, so players' layouts need no change. While queued we fill BeamNG's slot without a race, so the start line does not start its practice. |

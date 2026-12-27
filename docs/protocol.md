@@ -13,7 +13,8 @@ payloads are built in `Resources/Server/VRacerMP/vracerMP/coordinator/messageBui
 - Every race message carries `raceId` (NFR-3). The server ignores messages whose
   `raceId` is not the sender's current race.
 - Times are integer milliseconds of race time; 0 = GO.
-- `welcome.protocolVersion` is 2 since B-17 (`topLapTimes` replaced `lapRecord`).
+- `welcome.protocolVersion` is 3 since B-21 (drag racing); 2 since B-17 (`topLapTimes` replaced
+  `lapRecord`).
 - Player IDs are BeamMP player IDs. Fake racers (testing) have negative IDs and never
   receive messages.
 
@@ -75,6 +76,44 @@ sequenceDiagram
 
 `state` values: `registering`, `gridding`, `countdown`, `running`, `finished`, `aborted`
 (`shared/raceStates.lua`).
+
+## Drag racing (B-21)
+
+`requestLobbies` also carries `strips: [{ stripId, level, name, laneCount }]`, the map's drag
+strips. A run (one or two drivers) is a "duel" in the code. Messages about a run name it
+(`duelId`); messages about any other run are ignored.
+
+| Client → server | Payload |
+|-------|---------|
+| `vracerMP_dragJoinQueue` | `{ stripId, wantsOpponent }` — `false`: runs alone. |
+| `vracerMP_dragLeaveQueue` | `{}` — leaves the queue, or the run while it is still staging. |
+| `vracerMP_dragStartAlone` | `{}` — Start race: stop waiting for an opponent. Only with nobody else in the queue. |
+| `vracerMP_dragStageLights` | `{ duelId, prestageLight, stageLight }` — our lane's staging lights changed. |
+| `vracerMP_dragStaged` | `{ duelId, isStaged, carName, vehicle: { model } }` — the car is ready at the line, or rolled out of the beam. |
+| `vracerMP_dragDisqualified` | `{ duelId, reason }` — false start, left the lane, ... (BeamNG's text keys, `drag/disqualification.lua`). |
+| `vracerMP_dragRunFinished` | `{ duelId, reactionTime, elapsedTime, timers }` — seconds; `timers` are BeamNG's (`time_60` ... `velAt_1_4`). |
+| `vracerMP_dragCannotRace` | `{ duelId, reason }` — no car, no such strip, or BeamNG's drag code failed. |
+
+Server messages go to everyone: players near the strip watch the run. A player who joins the
+server gets every strip's state and the runs being staged.
+
+| Server → all | Payload |
+|-------|---------|
+| `vracerMP_dragStripUpdated` | `{ stripId, runNow, queue, waitMsLeft }`, see below. |
+| `vracerMP_dragDuelCalled` | `{ duelId, stripId, drivers: [{ playerId, name, lane }] }` |
+| `vracerMP_dragStageLights` | `{ duelId, playerId, prestageLight, stageLight }` |
+| `vracerMP_dragTreeStart` | `{ duelId, treeDelaySeconds }` — all are staged; each PC runs its own tree. |
+| `vracerMP_dragDisqualified` | `{ duelId, playerId, reason }` |
+| `vracerMP_dragResult` | `{ duelId, winnerPlayerId \| null, drivers: [{ playerId, name, lane, carName, disqualifiedReason, timers, timeMs, isPersonalBest, bestTimeMs, bestPlace }] }` |
+| `vracerMP_dragDuelCancelled` | `{ duelId }` — the drivers get a `notice` saying why. |
+
+- `runNow`: `null` or `{ duelId, isStaging, stagingMsLeft, drivers: [{ playerId, name, lane, isStaged }] }`.
+- `queue`: `[{ players: [{ playerId, name }], needsOpponent }]`, next run first.
+- `waitMsLeft`: until the only player in the queue runs alone, or `null`.
+- `dragResult`: `disqualifiedReason` `""` = not disqualified; `timeMs`, `bestTimeMs` and
+  `bestPlace` `0` = none. `winnerPlayerId` is `null` for a run alone.
+- The top 10 travels as `topLapTimes` with `missionId` `drag:<level>/<stripId>`
+  (`shared/dragRanking.lua`).
 
 ## Timing and trust
 
