@@ -52,6 +52,14 @@ $fade: 0.2s; // dur-base
   font-family: $font-text;
 }
 
+// A panel with buttons (B-22). An app marked "interactive" in its app.json catches clicks in its
+// whole box even while it shows nothing, blocking the apps behind it. So ours are all marked
+// "no", and only a panel on screen takes clicks.
+@mixin clickable-panel {
+  @include panel;
+  pointer-events: auto;
+}
+
 // Uppercase heavy italic: position, lap count, titles, countdown.
 @mixin display {
   font-family: $font-display;

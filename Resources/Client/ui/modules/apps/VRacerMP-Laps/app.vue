@@ -70,7 +70,7 @@ onUnmounted(() => clearTimeout(confirmTimer))
 @use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)
 
 .vracermp-laps {
-  @include panel;
+  @include clickable-panel;
   position: absolute;
   top: 0;
   right: 0;

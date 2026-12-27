@@ -1,11 +1,14 @@
 # VRacerMP
-> Multiplayer races for [BeamMP](https://beammp.com/), on tracks made with BeamNG's Race Editor.
+> Multiplayer races for [BeamMP](https://beammp.com/), on tracks made with BeamNG's Race Editor,
+> and drag racing on the map's own drag strips.
 
 VRacerMP lets several players race each other on a BeamMP server. Tracks are ordinary
 BeamNG **time-trial missions** (`gameplay/missions/<level>/timeTrial/<mission>/`), so any
-track made in the Race Editor works without extra setup.
+track made in the Race Editor works without extra setup. On maps with a drag strip, players can
+also race each other there, or run alone for a time.
 
-**Status: MVP.** Landrush races (everyone starts together), one race per track.
+**Status: MVP.** Landrush races (everyone starts together), one race per track, and drag racing
+with a queue at each strip. Both can run at the same time on one map.
 See [docs/requirements.md](docs/requirements.md) for what is planned.
 
 ## Features
@@ -16,6 +19,8 @@ See [docs/requirements.md](docs/requirements.md) for what is planned.
 - HUD: position, lap, race time, best lap, pathnodes passed, red gap to the car ahead,
   green gap to the car behind.
 - DNF when the timeout after the winner runs out, on disconnect, or when leaving the race.
+- Drag racing: join behind the start line to race someone or run alone. BeamNG's own staging
+  lights, tree, time boards and timeslip; players near the strip can watch the lights and boards.
 - Results panel in game, and the results as JSON in the server chat (no files on the server).
 - BeamNG-native UI apps (race info, deltas, laps and retire, lobby, countdown, results). They come in
   their own UI layout, "VracerMP" (BeamMP's default apps plus ours), used only on servers with
@@ -29,7 +34,7 @@ See [docs/requirements.md](docs/requirements.md) for what is planned.
 3. Copy `Resources/Client/VRacerMP-client.zip` into your server's `Resources/Client/`.
 
 When a race ends, its results are posted in the server chat as one JSON message and printed
-to the server console. The plugin writes no files.
+to the server console. The only file the plugin writes is the saved ranking (see Racing).
 
 ## Racing
 1. Start areas where you can register show BeamNG's mission marker. Drive into one: the
@@ -49,9 +54,30 @@ to the server console. The plugin writes no files.
    results, and you can register for another race straight away. If every racer drops out, the
    race ends (before GO it is simply cancelled) and the track is free again.
 
-Testing alone? On a local test server (installed with `tools/build.ps1 -ServerPath`),
+## Drag racing
+On a map with a drag strip of two or more lanes:
+
+1. Drive to the marked area behind the start line. The panel shows the strip, who is racing, the
+   queue and the strip's top 10. Press **Race someone** or **Run alone**.
+2. "Race someone" pairs you with the next player in the queue who also wants an opponent. With
+   nobody else in the queue, press **Start race** to run alone at once; after 90 s that happens by
+   itself.
+3. On your turn, stage in the lane the panel names within 90 s, or you lose your turn. The tree
+   starts by itself once every driver is staged.
+4. First to the finish line wins. A false start, leaving the lane or resetting the car during the
+   run loses. **Race again** in the panel puts you back in the queue from anywhere.
+5. The top 10 ranks quarter-mile times without the reaction time, one per player. It is saved with
+   the lap times, and a new strip record is announced in chat. Disqualified runs do not count.
+
+Staging without joining starts BeamNG's own practice run; its times are not saved for the
+rankings. A player can be in a race or at the drag strip, not both at once.
+
+## Testing alone
+On a local test server (installed with `tools/build.ps1 -ServerPath`),
 register, then type `/vracer fake 60` in chat to add a fake opponent that laps in about 60 s.
-The release zip for a hosted server does not have this command.
+At a drag strip, `/vracer drag fake` puts a fake driver in the queue, `/vracer drag fake 2` makes
+two of them race each other, and `/vracer drag cancel` empties the strip. The release zip for a
+hosted server does not have these commands.
 
 ## Commands
 Races can also be run with commands, from the server console (`vracer help`), from chat

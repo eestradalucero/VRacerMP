@@ -72,7 +72,7 @@ onMounted(() => sendAction("refresh"))
 @use "../VRacerMP-Theme/vracerTheme.scss" as *; // pasted in by tools/build.ps1 (B-16)
 
 .vracermp-results {
-  @include panel;
+  @include clickable-panel;
   width: 100%;
   height: 100%;
   display: flex;
