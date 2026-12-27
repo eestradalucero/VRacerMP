@@ -61,6 +61,15 @@ t.test("the shipped layout has BeamMP's apps and ours", function()
   end
 end)
 
+t.test("our apps let clicks through while they show nothing (B-22)", function()
+  for _, app in ipairs({ "RaceInfo", "Deltas", "Laps", "Lobby", "Countdown", "Banner", "Results" }) do
+    local folder = "Resources/Client/ui/modules/apps/VRacerMP-" .. app
+    t.assertContains(readText(folder .. "/app.json"), '"interactive": "no"')
+    local source = readText(folder .. "/app.vue")
+    if source:find("<BngButton", 1, true) then t.assertContains(source, "@include clickable-panel;") end
+  end
+end)
+
 t.test("BeamMP's layout is replaced by ours once per join, keeping the state and menu", function()
   installGameState({ state = "multiplayer", appLayout = "beammp", menuItems = "multiplayer" })
   layoutSelector.replaceBeamMpLayout()

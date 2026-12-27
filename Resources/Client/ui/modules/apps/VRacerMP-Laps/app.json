@@ -16,7 +16,7 @@
     "min-height": "36px"
   },
   "isAuxiliary": false,
-  "interactive": "required",
+  "interactive": "no",
   "preserveAspectRatio": false,
   "vue": true
 }
