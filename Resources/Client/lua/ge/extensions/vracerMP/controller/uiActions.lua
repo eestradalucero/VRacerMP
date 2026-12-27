@@ -74,6 +74,27 @@ local function resultsKeyUp(controller)
   controller:releaseResultsKey()
 end
 
+-- The panel at a drag strip (B-21).
+local function dragRaceSomeone(controller)
+  controller.dragController:joinQueue(true)
+end
+
+local function dragRunAlone(controller)
+  controller.dragController:joinQueue(false)
+end
+
+local function dragStartAlone(controller)
+  controller.dragController:startAlone()
+end
+
+local function dragLeave(controller)
+  controller.dragController:leaveQueue()
+end
+
+local function dragCloseLastRun(controller)
+  controller.dragController:closeLastRun()
+end
+
 -- An app appeared and wants the current state.
 local function refresh(controller)
   controller:resendUi()
@@ -90,6 +111,11 @@ local handlers = {
   closeResults = closeResults,
   resultsKeyDown = resultsKeyDown,
   resultsKeyUp = resultsKeyUp,
+  dragRaceSomeone = dragRaceSomeone,
+  dragRunAlone = dragRunAlone,
+  dragStartAlone = dragStartAlone,
+  dragLeave = dragLeave,
+  dragCloseLastRun = dragCloseLastRun,
   refresh = refresh,
 }
 

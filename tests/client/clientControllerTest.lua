@@ -353,4 +353,25 @@ end)
 package.loaded["vracerMP/race/raceSession"] = nil
 package.loaded["vracerMP/tracks/startAreaMarkers"] = nil
 package.loaded["vracerMP/race/prefabAdapter"] = nil
+t.test("a drag strip we wait at takes the panel; its buttons reach the server (B-21)", function()
+  controller.dragController.strips = { { stripId = "strip", name = "Pista", rankingId = "drag:x/strip",
+    laneNames = { "Right Lane", "Left Lane" }, startLine = { x = 900, y = 0, z = 0 }, finishLine = { x = 1300, y = 0, z = 0 },
+    startArea = { x = 885, y = 0, z = 0, radius = 18 } } }
+  local queue = { { players = { { playerId = MY_ID, name = "Me" } }, needsOpponent = true } }
+  serverSends("vracerMP_dragStripUpdated", { stripId = "strip", queue = queue, waitMsLeft = 90000 })
+  serverSends("vracerMP_topLapTimes", { missionId = "drag:x/strip", entries = { { name = "Ana", model = "x", lapTimeMs = 11000 } } })
+  runFrames(1)
+  local panel = lastUiView("VRacerMPDragStrip")
+  t.assertEquals(panel.headline.text, "Waiting for an opponent")
+  t.assertEquals(panel.topTimes[1].time, "11.000")
+  t.assertEquals(lastUiView("VRacerMPLobby").visible, false)
+  controller:handleUiAction({ action = "dragStartAlone" })
+  t.assertTrue(lastServerMessage("vracerMP_dragStartAlone") ~= nil)
+  controller:handleUiAction({ action = "dragLeave" })
+  t.assertTrue(lastServerMessage("vracerMP_dragLeaveQueue") ~= nil)
+  serverSends("vracerMP_dragStripUpdated", { stripId = "strip", queue = {} })
+  runFrames(1)
+  t.assertEquals(lastUiView("VRacerMPDragStrip").visible, false)
+end)
+
 return t.runAll("clientController")

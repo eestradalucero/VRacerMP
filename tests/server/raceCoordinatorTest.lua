@@ -281,7 +281,7 @@ t.test("players who join get the top lap times; fake racers enter none", functio
   t.assertContains(table.concat(setup.network.chats, " | "), "New server lap record on Circuito")
   setup.coordinator:handleRequestLobbies(9)
   t.assertEquals(setup.network:getLastPayload(toClient.topLapTimes, 9).entries[1].name, "Player1")
-  t.assertEquals(setup.network:getLastPayload(toClient.welcome, 9).protocolVersion, 2)
+  t.assertEquals(setup.network:getLastPayload(toClient.welcome, 9).protocolVersion, protocol.version)
 end)
 
 t.test("a new personal best is saved at once, with its time and account (B-18)", function()

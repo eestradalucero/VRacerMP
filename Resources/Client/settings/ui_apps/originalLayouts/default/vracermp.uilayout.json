@@ -110,6 +110,30 @@
       }
     },
     {
+      "appName": "topCenterApps",
+      "appVersion": 1,
+      "placement": {
+        "bottom": "",
+        "height": "350px",
+        "left": 0,
+        "margin": "auto",
+        "position": "absolute",
+        "right": 0,
+        "top": "100px",
+        "width": "700px"
+      }
+    },
+    {
+      "appName": "dragRace",
+      "appVersion": 2,
+      "placement": {
+        "height": "800px",
+        "right": "0px",
+        "top": "30px",
+        "width": "260px"
+      }
+    },
+    {
       "appName": "vracermpRaceInfo",
       "appVersion": 1,
       "placement": {

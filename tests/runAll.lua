@@ -12,6 +12,7 @@ local testFiles = {
   "tests/server/personalBestsFileTest.lua",
   "tests/server/commandLineTest.lua",
   "tests/server/commandsTest.lua",
+  "tests/server/duelTest.lua",
   "tests/client/gridBuilderTest.lua",
   "tests/client/trackInfoTest.lua",
   "tests/client/startAreaChoiceTest.lua",
@@ -21,6 +22,7 @@ local testFiles = {
   "tests/client/countdownAndPresenterTest.lua",
   "tests/client/finishBannerAndResultsTest.lua",
   "tests/client/layoutTest.lua",
+  "tests/client/dragDuelTest.lua",
   "tests/client/clientControllerTest.lua",
 }
 
