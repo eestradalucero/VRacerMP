@@ -5,6 +5,8 @@
   mission's preview picture and description show under the name when the mission has them.
   Order (B-17): track, picture, description, status, race settings and racers, buttons, then
   the track's 10 best lap times (all cars; the record in green, our own row marked).
+  At a drag strip (B-21) the same panel shows the strip, its queue and its top 10 instead; Lua
+  sends that in "VRacerMPDragStrip" and never shows both at once.
   Lua sends what to show and what the player may do in the "VRacerMPLobby" event;
   buttons are sent back as actions to vracerMP_main.handleUiAction.
 -->
@@ -74,6 +76,49 @@
       <div v-else class="status">No laps on this track yet.</div>
     </div>
   </div>
+
+  <div v-else-if="strip.visible" class="vracermp-lobby">
+    <div class="kicker">Drag strip</div>
+    <div class="track-name">{{ strip.stripName }}</div>
+
+    <div v-if="strip.headline" class="headline">
+      <span class="headline-text" :class="{ go: strip.headline.isGreen }">{{ strip.headline.text }}</span>
+      <span v-if="strip.headline.clock" class="headline-clock">{{ strip.headline.clock }}</span>
+    </div>
+    <div v-if="strip.statusText" class="status">{{ strip.statusText }}</div>
+
+    <div v-if="strip.runNow" class="racers">
+      <div class="label">Racing now</div>
+      <div class="racer">
+        <span class="racer-name">{{ strip.runNow.first }} <span class="run-link">{{ strip.runNow.link }}</span> {{ strip.runNow.second }}</span>
+      </div>
+    </div>
+    <div v-if="strip.hasQueue" class="racers">
+      <div class="label">Queue</div>
+      <div v-for="run in strip.queue" :key="run.number" class="racer" :class="{ me: run.isMe }">
+        <span class="racer-position">{{ run.number }}</span>
+        <span class="racer-name">{{ run.first }} <span class="run-link">{{ run.link }}</span> {{ run.second }}</span>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <BngButton v-for="button in strip.buttons" :key="button.text" accent="custom_old" :class="buttonClasses[button.kind]"
+        @click="sendAction(button.action)">{{ button.text }}</BngButton>
+    </div>
+
+    <div v-if="strip.showsTopTimes" class="top-lap-times">
+      <div class="label">Top 10 &middot; quarter mile</div>
+      <template v-if="strip.hasTopTimes">
+        <div v-for="row in strip.topTimes" :key="row.place" class="top-lap-time" :class="{ me: row.isMe }">
+          <span class="top-place">{{ row.place }}</span>
+          <span class="top-name">{{ row.name }}</span>
+          <span class="top-model">{{ row.model }}</span>
+          <span class="top-time" :class="{ record: row.isRecord }">{{ row.time }}</span>
+        </div>
+      </template>
+      <div v-else class="status">No times on this strip yet.</div>
+    </div>
+  </div>
 </template>
 
 <script setup>
@@ -85,9 +130,15 @@ import { BngButton } from "@/common/components/base"
 const { api } = useBridge()
 const events = useEvents()
 const view = ref({ visible: false })
+const strip = ref({ visible: false })
+const buttonClasses = { primary: "vr-primary", secondary: "vr-secondary", go: "vr-go" }
 
 events.on("VRacerMPLobby", (data) => {
   view.value = data || { visible: false }
+})
+
+events.on("VRacerMPDragStrip", (data) => {
+  strip.value = data || { visible: false }
 })
 
 function sendAction(action, details = {}) {
@@ -214,6 +265,36 @@ onMounted(() => sendAction("refresh"))
 
 .racer-name {
   flex: 1;
+}
+
+.run-link {
+  font-size: 0.85em;
+  color: $silver;
+}
+
+.headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 0.5em 0;
+  border-top: 1px solid $hud-line;
+  border-bottom: 1px solid $hud-line;
+}
+
+.headline-text {
+  @include display;
+  font-size: 1.55em;
+
+  &.go {
+    color: $green;
+  }
+}
+
+.headline-clock {
+  @include data;
+  font-size: 1.7em;
+  line-height: 1;
 }
 
 .buttons {

@@ -1,7 +1,8 @@
 <!--
   VRacerMP finish banner (B-19): "FINISHED 1st" (the place in green, small suffix) or a white
-  "DNF" where the countdown shows, when our race ends. Lua sends { title, place, isDnf,
-  animationKey } in "VRacerMPBanner" and hides it after 4 s (FinishBanner.DISPLAY_SECONDS);
+  "DNF" where the countdown shows, when our race ends. A drag run (B-21) shows "WINNER", its
+  time or "FALSE START", with a smaller line under it. Lua sends { title, place, isDnf,
+  isTitleGreen, subtitle: { text, isGreen }, animationKey } in "VRacerMPBanner" and hides it after 4 s (FinishBanner.DISPLAY_SECONDS);
   a new animationKey restarts the animation. Tuned in experiments/previews/finishBanner.html:
     pop in   0.2 s: opacity 0 -> 1, exponential (strength 5.5);
              scale 0.22 -> 1.15 at 85% -> 1.0
@@ -12,7 +13,8 @@
   <div class="vracermp-banner">
     <div v-if="view.visible" :key="view.animationKey" class="banner-fade-out">
       <div class="banner-text">
-        <span>{{ view.title }}</span> <span v-if="view.place" class="place">{{ view.place.number }}<span class="suffix">{{ view.place.suffix }}</span></span>
+        <span :class="{ green: view.isTitleGreen }">{{ view.title }}</span> <span v-if="view.place" class="place">{{ view.place.number }}<span class="suffix">{{ view.place.suffix }}</span></span>
+        <div v-if="view.subtitle" class="subtitle" :class="{ green: view.subtitle.isGreen }">{{ view.subtitle.text }}</div>
       </div>
     </div>
   </div>
@@ -57,11 +59,18 @@ onMounted(() => {
   @include display;
   font-size: 7.5em; // 120 px on a 1920x1080 screen
   white-space: nowrap;
+  text-align: center;
   color: $white;
   text-shadow: $hud-shadow;
   animation: banner-fade-in 0.2s linear both, banner-scale-in 0.2s both;
 
-  .place { color: $green; }
+  .place,
+  .green { color: $green; }
+
+  .subtitle {
+    font-size: 0.42em;
+    margin-top: 0.25em;
+  }
 
   .suffix {
     font-size: 0.55em;

@@ -9,7 +9,7 @@
 --
 -- dependencies = { coordinator, registry, trackDirectory, playerDirectory,
 --                  sendChat(playerId, text), pluginEvents = { publish(eventName, payload) },
---                  testingCommands (serverOptions.lua) }
+--                  stripCoordinator, stripDirectory (B-21), testingCommands (serverOptions.lua) }
 
 local Race = require("vracerMP/races/race")
 local protocol = require("vracerMP/shared/protocol")
@@ -33,6 +33,8 @@ local function buildContext(self, requester, prefix)
     registry = dependencies.registry,
     trackDirectory = dependencies.trackDirectory,
     playerDirectory = dependencies.playerDirectory,
+    stripCoordinator = dependencies.stripCoordinator,
+    stripDirectory = dependencies.stripDirectory,
     requester = requester,
     prefix = prefix,
     testingCommands = dependencies.testingCommands == true,

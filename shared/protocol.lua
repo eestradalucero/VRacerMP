@@ -3,7 +3,7 @@
 
 local M = {}
 
-M.version = 2 -- 2: topLapTimes replaces lapRecord (B-17)
+M.version = 3 -- 2: topLapTimes replaces lapRecord (B-17); 3: drag racing (B-21)
 
 -- Client -> server
 M.toServer = {
@@ -14,6 +14,15 @@ M.toServer = {
   startRace = "vracerMP_startRace",
   gridReady = "vracerMP_gridReady",
   pathnodeReached = "vracerMP_pathnodeReached",
+  -- Drag duels (B-21)
+  dragJoinQueue = "vracerMP_dragJoinQueue",         -- race someone, or run alone
+  dragLeaveQueue = "vracerMP_dragLeaveQueue",
+  dragStartAlone = "vracerMP_dragStartAlone",       -- stop waiting for an opponent
+  dragStageLights = "vracerMP_dragStageLights",     -- my staging lights changed
+  dragStaged = "vracerMP_dragStaged",               -- I am (or am no longer) ready at the line
+  dragDisqualified = "vracerMP_dragDisqualified",   -- my run was disqualified (red light, ...)
+  dragRunFinished = "vracerMP_dragRunFinished",     -- I crossed the finish line, with my times
+  dragCannotRace = "vracerMP_dragCannotRace",       -- no car, or the strip did not load
 }
 
 -- Server -> client
@@ -31,6 +40,14 @@ M.toClient = {
   penalty = "vracerMP_penalty",         -- to the racer who got a time penalty
   topLapTimes = "vracerMP_topLapTimes", -- a track's 10 best lap times (B-17)
   welcome = "vracerMP_welcome",         -- answer to requestLobbies: the client stops asking
+  -- Drag duels (B-21)
+  dragStripUpdated = "vracerMP_dragStripUpdated",   -- who races and who waits at a strip
+  dragDuelCalled = "vracerMP_dragDuelCalled",       -- a run begins: its drivers and lanes
+  dragStageLights = "vracerMP_dragStageLights",     -- a driver's staging lights
+  dragTreeStart = "vracerMP_dragTreeStart",         -- both staged: start the tree
+  dragDisqualified = "vracerMP_dragDisqualified",   -- a driver was disqualified
+  dragResult = "vracerMP_dragResult",               -- the drivers' times and the winner
+  dragDuelCancelled = "vracerMP_dragDuelCancelled",
 }
 
 -- Server <-> other server plugins (B-4, v2 in B-12; see docs/commands.md). Server only.

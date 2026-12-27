@@ -56,7 +56,7 @@ t.test("the shipped layout has BeamMP's apps and ours", function()
   t.assertContains(text, '"type": "' .. layoutSelector.VRACER_LAYOUT_TYPE .. '"')
   for _, appName in ipairs({ "beammpchat", "beammpsession", "beammpPlayerListVue", "vracermpRaceInfo",
     "vracermpDeltas", "vracermpLaps", "vracermpLobby", "vracermpCountdown", "vracermpBanner",
-    "vracermpResults" }) do
+    "vracermpResults", "topCenterApps", "dragRace" }) do
     t.assertContains(text, '"appName": "' .. appName .. '"')
   end
 end)

@@ -9,6 +9,7 @@
 
 local raceCommands = require("vracerMP/commands/raceCommands")
 local infoCommands = require("vracerMP/commands/infoCommands")
+local dragCommands = require("vracerMP/commands/dragCommands")
 
 local M = {}
 
@@ -136,6 +137,17 @@ commands = {
     details = { "It laps at a steady pace (default 90 s per lap). Only the owner can add one.",
       "Only on a local test server (installed with tools/build.ps1 -ServerPath).", RACE_ARGUMENT_NOTE },
     options = {}, maxArguments = 2, isForTesting = true, run = raceCommands.runFake,
+  },
+  {
+    name = "drag", usage = "drag fake [count] [--strip S] [--time S | red] [--alone], or drag cancel",
+    summary = "Put fake drivers in a drag strip's queue, or empty every queue.",
+    details = {
+      "One fake driver waits for an opponent; two race each other, so you can watch.",
+      "--time 12.5 sets their time (default 14), --time red makes them jump the start, --alone makes them run alone.",
+      "--strip is part of the drag strip's name; leave it out when the map has only one.",
+      "drag cancel empties the queues and stops every drag race.",
+    },
+    options = { "strip", "time", "alone" }, maxArguments = 2, isForTesting = true, run = dragCommands.runDrag,
   },
 }
 

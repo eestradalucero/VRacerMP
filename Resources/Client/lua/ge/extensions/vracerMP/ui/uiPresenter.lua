@@ -9,6 +9,7 @@ UiPresenter.__index = UiPresenter
 
 UiPresenter.channels = {
   lobby = { eventName = "VRacerMPLobby", minIntervalSeconds = 0 },
+  dragStrip = { eventName = "VRacerMPDragStrip", minIntervalSeconds = 0 }, -- B-21
   raceInfo = { eventName = "VRacerMPRaceInfo", minIntervalSeconds = 0.05 },
   deltas = { eventName = "VRacerMPDeltas", minIntervalSeconds = 0 },
   laps = { eventName = "VRacerMPLaps", minIntervalSeconds = 0 },
@@ -38,7 +39,7 @@ local function presentChannel(self, channelName, view, dtReal)
   self.secondsSinceSentByChannel[channelName] = 0
 end
 
--- views = { lobby, raceInfo, deltas, laps, countdown, banner, results }, each a view model table.
+-- views = { lobby, dragStrip, raceInfo, deltas, laps, countdown, banner, results }, each a view model table.
 function UiPresenter:present(views, dtReal)
   for channelName in pairs(UiPresenter.channels) do
     presentChannel(self, channelName, views[channelName] or { visible = false }, dtReal or 0)

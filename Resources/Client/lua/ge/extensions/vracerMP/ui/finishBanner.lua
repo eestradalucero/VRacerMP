@@ -20,7 +20,8 @@ function FinishBanner.new()
   return self
 end
 
-local function show(self, view)
+-- view = { title, place?, isDnf?, isTitleGreen?, subtitle = { text, isGreen }? }
+function FinishBanner:show(view)
   self.showCount = self.showCount + 1
   view.visible = true
   view.animationKey = self.showCount
@@ -30,11 +31,11 @@ end
 
 -- "FINISHED" and the place, e.g. 2 -> { number = "2", suffix = "nd" }.
 function FinishBanner:showFinish(place)
-  show(self, { isDnf = false, title = "Finished", place = placeText.buildPlace(place) })
+  self:show({ isDnf = false, title = "Finished", place = placeText.buildPlace(place) })
 end
 
 function FinishBanner:showDnf()
-  show(self, { isDnf = true, title = "DNF" })
+  self:show({ isDnf = true, title = "DNF" })
 end
 
 -- racerFinished payload: { status = "finished" | "dnf", position }.

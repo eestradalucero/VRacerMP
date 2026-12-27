@@ -4,7 +4,8 @@
 -- (network, player directory, results announcement). Dependencies are injected, so tests
 -- can pass fakes:
 --   { registry, network, playerDirectory, resultsAnnouncer, personalBests, trackDirectory,
---     personalBestsFile?, pluginEvents? }
+--     personalBestsFile?, pluginEvents?, findOtherActivity?(playerId) -> what keeps a player
+--     from racing, e.g. a drag race (B-21) }
 -- The handle* methods answer client messages; the public methods without "handle" are what
 -- commands use (B-4). `requester` is a player ID or Race.SERVER (the console or a plugin).
 
@@ -15,6 +16,7 @@ local Race = require("vracerMP/races/race")
 local FakeRacer = require("vracerMP/testing/fakeRacer")
 local messageBuilder = require("vracerMP/coordinator/messageBuilder")
 local pluginPayloads = require("vracerMP/coordinator/pluginPayloads")
+local RankingKeeper = require("vracerMP/records/rankingKeeper")
 local log = require("vracerMP/util/serverLog").log
 local timeFormat = require("vracerMP/shared/timeFormat")
 
@@ -25,7 +27,7 @@ local MIN_FAKE_LAP_SECONDS = 5
 local pluginEventName = protocol.pluginEvents
 
 local noPluginEvents = { publish = function() end }
-local noPersonalBestsFile = { writeRanking = function() return false end }
+local function findNoOtherActivity() return nil end
 
 local RaceCoordinator = {}
 RaceCoordinator.__index = RaceCoordinator
@@ -37,7 +39,8 @@ function RaceCoordinator.new(dependencies)
   self.playerDirectory = dependencies.playerDirectory
   self.resultsAnnouncer = dependencies.resultsAnnouncer
   self.personalBests = dependencies.personalBests
-  self.personalBestsFile = dependencies.personalBestsFile or noPersonalBestsFile
+  self.ranking = RankingKeeper.new(dependencies)
+  self.findOtherActivity = dependencies.findOtherActivity or findNoOtherActivity
   self.trackDirectory = dependencies.trackDirectory
   self.pluginEvents = dependencies.pluginEvents or noPluginEvents
   self.fakeRacersByRaceId = {}
@@ -173,6 +176,8 @@ function RaceCoordinator:handleRegister(playerId, payload)
   if self.registry:findRaceOfPlayer(playerId) then
     return sendNotice(self, playerId, "You are already registered in a race")
   end
+  local otherActivity = self.findOtherActivity(playerId)
+  if otherActivity then return sendNotice(self, playerId, "You are " .. otherActivity .. ". Leave it first") end
   local track, trackError = TrackRef.fromClientData(payload.track)
   if not track then return sendNotice(self, playerId, "Cannot register: " .. trackError) end
 
@@ -188,6 +193,8 @@ end
 -- Returns true, or false and a message.
 function RaceCoordinator:registerPlayer(race, playerId, vehicle)
   if self.registry:findRaceOfPlayer(playerId) then return false, "Already registered in a race" end
+  local otherActivity = self.findOtherActivity(playerId)
+  if otherActivity then return false, "Already " .. otherActivity end
   local registered, registerError = race:register(self.playerDirectory.buildPlayer(playerId, vehicle))
   if not registered then return false, registerError end
   broadcastLobby(self, race)
@@ -363,25 +370,16 @@ local function readCrossing(payload)
   }
 end
 
-local function announceTrackRecord(self, trackName, record)
-  self.network.broadcastChat(string.format("New server lap record on %s: %s by %s (%s)",
-    trackName, timeFormat.formatDisplayTime(record.lapTimeMs), record.name, record.model))
-end
-
--- A lap entered the track's top ten (B-17): everyone's lobby gets the new list, and a new
--- track record (place 1) is also announced in chat.
-local function announceTopLapTimes(self, missionId, place)
-  local track = self.personalBests:getTrack(missionId)
-  self.network.broadcast(toClient.topLapTimes, messageBuilder.buildTopLapTimes(track))
-  if place == 1 then announceTrackRecord(self, track.trackName, track.entries[1]) end
+local function describeLapRecord(trackName, record)
+  return string.format("New server lap record on %s: %s by %s (%s)",
+    trackName, timeFormat.formatDisplayTime(record.lapTimeMs), record.name, record.model)
 end
 
 -- rawLapTimeMs: the lap as driven, without penalties (they count for the race total).
--- Fake racers are for testing and never enter the ranking. A new personal best of a player
--- with a BeamMP account is saved at once (B-18); guests' bests are never saved.
+-- Fake racers are for testing and never enter the ranking.
 local function recordLapTime(self, race, racer, rawLapTimeMs)
   if not rawLapTimeMs or racer.isFake then return end
-  local isPersonalBest, place, isSaved = self.personalBests:recordLap({
+  self.ranking:recordTime({
     missionId = race.track.missionId,
     trackName = race.track.name,
     lapTimeMs = rawLapTimeMs,
@@ -389,9 +387,7 @@ local function recordLapTime(self, race, racer, rawLapTimeMs)
     model = racer.vehicle.model,
     beammpId = racer.beammpId,
     setAt = race.clock:getUtcIso(),
-  })
-  if isPersonalBest and isSaved then self.personalBestsFile:writeRanking(self.personalBests:toSaveData()) end
-  if place then announceTopLapTimes(self, race.track.missionId, place) end
+  }, describeLapRecord)
 end
 
 local function applyCrossing(self, race, playerId, crossing)
