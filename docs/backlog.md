@@ -36,6 +36,7 @@ Build one step at a time; stop after each step so it can be tested in game.
 | B-19 | Finish banner ("FINISHED 1st" / "DNF"); results key: close, or hold to show | Done (tested 2026-12-25) |
 | B-20 | Own UI layout "VracerMP", selected on our server; our apps leave the player's other layouts | Done (tested 2026-12-25) |
 | B-21 | Multiplayer drag racing: duels with a queue, on the map's own drag strips | Done, passed in game 2026-12-27 (one player and fake drivers; two real players still to be tried) |
+| B-22 | Hotfix: hidden apps blocked the buttons of the apps behind them | Done (tested 2026-12-27) |
 
 ---
 

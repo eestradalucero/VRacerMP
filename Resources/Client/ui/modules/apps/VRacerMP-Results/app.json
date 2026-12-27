@@ -16,7 +16,7 @@
     "height": "440px"
   },
   "isAuxiliary": false,
-  "interactive": "required",
+  "interactive": "no",
   "preserveAspectRatio": false,
   "vue": true
 }
